@@ -1,0 +1,6 @@
+{
+  "name": "Atesta CPC — Certificaciones de Ingresos",
+  "description": "Software especializado para contadores públicos y firmas profesionales que automatiza la elaboración, cálculo, documentación, emisión y verificación de certificaciones de ingresos en USD y Bolívares.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
