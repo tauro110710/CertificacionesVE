@@ -1,0 +1,254 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { makeCertification, makeClient, makeTempDir, removeTempDir } from './helpers.ts';
+
+/**
+ * Estas pruebas deben depender solo de la semilla del código y no de los datos
+ * reales del repositorio: se apunta el JSON legado a un archivo inexistente.
+ */
+const cwdSandbox = makeTempDir('certificaciones-db-cwd-');
+process.env.SQLITE_LEGACY_JSON_PATH = path.join(cwdSandbox, 'sin-legado.json');
+
+const { SqliteStore, derivePaymentStatus } = await import('../server/database.ts');
+
+test.after(() => {
+  delete process.env.SQLITE_LEGACY_JSON_PATH;
+  removeTempDir(cwdSandbox);
+});
+
+function newStore(): { store: InstanceType<typeof SqliteStore>; dir: string } {
+  const dir = makeTempDir('certificaciones-db-');
+  const store = new SqliteStore(path.join(dir, 'test.db'));
+  return { store, dir };
+}
+
+test('derivePaymentStatus calcula el estado desde los abonos reales', () => {
+  const base = { agreedAmountUsd: 100, payments: [] as { amountUsd: number }[] };
+  assert.equal(derivePaymentStatus({ ...base, paymentStatus: 'pendiente' }), 'pendiente');
+  assert.equal(
+    derivePaymentStatus({ ...base, paymentStatus: 'parcial', payments: [{ amountUsd: 40 }] }),
+    'parcial'
+  );
+  assert.equal(
+    derivePaymentStatus({ ...base, paymentStatus: 'parcial', payments: [{ amountUsd: 100 }] }),
+    'pagado'
+  );
+  assert.equal(
+    derivePaymentStatus({ ...base, paymentStatus: 'pendiente', payments: [{ amountUsd: 0 }] }),
+    'pendiente'
+  );
+  // Un monto pactado en cero no debe quedar eternamente pendiente.
+  assert.equal(
+    derivePaymentStatus({ ...base, agreedAmountUsd: 0, paymentStatus: 'pendiente' }),
+    'pagado'
+  );
+  // La exoneración es una decisión manual y se conserva.
+  assert.equal(
+    derivePaymentStatus({ ...base, paymentStatus: 'exonerado', payments: [{ amountUsd: 10 }] }),
+    'exonerado'
+  );
+});
+
+test('los borradores reciben consecutivos basados en el máximo existente', () => {
+  const { store, dir } = newStore();
+  try {
+    const start = Number(store.nextDraftCode().replace('BORR-', ''));
+    assert.ok(start > 0);
+
+    const salto = start + 5;
+    store.insertCertification(
+      makeCertification({ draftCode: `BORR-${String(salto).padStart(4, '0')}` })
+    );
+    assert.equal(store.nextDraftCode(), `BORR-${String(salto + 1).padStart(4, '0')}`);
+
+    // Un código menor insertado después no retrocede el consecutivo.
+    store.insertCertification(makeCertification({ draftCode: 'BORR-0002' }));
+    assert.equal(store.nextDraftCode(), `BORR-${String(salto + 1).padStart(4, '0')}`);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('certificateNumberExists ignora mayúsculas y minúsculas', () => {
+  const { store, dir } = newStore();
+  try {
+    store.insertCertification(
+      makeCertification({ certificateNumber: 'CERT-2026-0777', status: 'emitida' })
+    );
+    assert.equal(store.certificateNumberExists('CERT-2026-0777'), true);
+    assert.equal(store.certificateNumberExists('cert-2026-0777'), true);
+    assert.equal(store.certificateNumberExists('CERT-2026-0778'), false);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('los clientes nuevos se insertan al inicio y respetan el orden', () => {
+  const { store, dir } = newStore();
+  try {
+    const primero = makeClient({ name: 'Primero en llegar' });
+    const segundo = makeClient({ name: 'Segundo en llegar' });
+    store.insertClient(primero);
+    store.insertClient(segundo);
+
+    const listado = store.listClients();
+    assert.equal(listado[0].id, segundo.id);
+    assert.equal(listado[1].id, primero.id);
+    assert.ok(listado.length >= 2);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('upsertRate actualiza la tasa de una fecha sin duplicarla ni cambiar su id', () => {
+  const { store, dir } = newStore();
+  try {
+    const antes = store.countRates();
+    const existente = store.listRates().find((rate) => rate.date === '2026-11-28');
+    assert.ok(existente, 'la semilla incluye la tasa del 2026-11-28');
+
+    const resultado = store.upsertRate({
+      id: 'id-nuevo-ignorado',
+      date: '2026-11-28',
+      usdToVes: 60.1234,
+      source: 'Manual',
+      notes: 'Corrección',
+    });
+
+    assert.equal(store.countRates(), antes);
+    assert.equal(resultado.id, existente.id);
+    const actualizada = store.getRate(existente.id);
+    assert.equal(actualizada?.usdToVes, 60.1234);
+    assert.equal(actualizada?.source, 'Manual');
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('la bitácora se antepone y queda acotada a 500 registros', () => {
+  const { store, dir } = newStore();
+  try {
+    const inicial = store.listAudit().length;
+    const primero = store.appendAudit({
+      action: 'Prueba',
+      entityType: 'configuracion',
+      entityId: 'cfg',
+      entityLabel: 'cfg',
+      actor: 'tests',
+      details: 'Entrada inicial',
+    });
+    assert.equal(store.listAudit()[0].id, primero.id);
+
+    for (let i = 0; i < 510; i += 1) {
+      store.appendAudit({
+        action: `Relleno ${i}`,
+        entityType: 'configuracion',
+        entityId: `filler-${i}`,
+        entityLabel: `filler-${i}`,
+        actor: 'tests',
+        details: 'Entrada de relleno',
+      });
+    }
+
+    const final = store.listAudit();
+    assert.equal(final.length, 500);
+    assert.equal(final[0].entityId, 'filler-509');
+    assert.ok(inicial <= 500);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('findCertificationByQuery localiza por folio o código sin distinguir mayúsculas', () => {
+  const { store, dir } = newStore();
+  try {
+    store.insertCertification(
+      makeCertification({
+        certificateNumber: 'CERT-2026-0500',
+        verificationCode: 'AT-2026-DEAD-BEEF',
+        status: 'emitida',
+      })
+    );
+
+    assert.equal(
+      store.findCertificationByQuery('cert-2026-0500')?.verificationCode,
+      'AT-2026-DEAD-BEEF'
+    );
+    assert.equal(
+      store.findCertificationByQuery('at-2026-dead-beef')?.certificateNumber,
+      'CERT-2026-0500'
+    );
+    assert.equal(store.findCertificationByQuery('inexistente'), null);
+    assert.equal(store.findCertificationByQuery('   '), null);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('loadForClient nunca expone las credenciales del contador', () => {
+  const { store, dir } = newStore();
+  try {
+    store.setAuthAccount({
+      username: 'contador',
+      passwordHash: 'salt:hash',
+      displayName: 'Contador',
+      updatedAt: '2026-11-20T10:00:00.000Z',
+    });
+
+    const publico = store.loadForClient();
+    assert.equal('authAccount' in publico, false);
+    assert.ok(Array.isArray(publico.clients));
+    assert.equal(store.loadDatabase().authAccount?.username, 'contador');
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('el secreto de sesión y la cuenta persisten entre reinicios', () => {
+  const dir = makeTempDir('certificaciones-persist-');
+  const dbPath = path.join(dir, 'persist.db');
+  try {
+    const primera = new SqliteStore(dbPath);
+    const secreto = primera.getOrCreateSecret('session_secret');
+    primera.setAuthAccount({
+      username: 'contador',
+      passwordHash: 'salt:hash',
+      displayName: 'Contador Persistente',
+      updatedAt: '2026-11-20T10:00:00.000Z',
+    });
+    primera.close();
+
+    const segunda = new SqliteStore(dbPath);
+    assert.equal(segunda.getOrCreateSecret('session_secret'), secreto);
+    assert.equal(segunda.getAuthAccount()?.displayName, 'Contador Persistente');
+    segunda.close();
+  } finally {
+    removeTempDir(dir);
+  }
+});
+
+test('los ajustes importados se fusionan con los valores por defecto', () => {
+  const { store, dir } = newStore();
+  try {
+    const settings = store.getSettings();
+    assert.ok(settings.firmName.length > 0);
+    assert.ok(settings.stampConfig.shape === 'circular' || settings.stampConfig.shape === 'rectangular');
+
+    store.saveSettings({ ...settings, firmName: 'Firma Editada', nextSequence: 12 });
+    const recargado = store.getSettings();
+    assert.equal(recargado.firmName, 'Firma Editada');
+    assert.equal(recargado.nextSequence, 12);
+    assert.equal(recargado.numberPrefix, settings.numberPrefix);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});

@@ -15,7 +15,11 @@ import {
 } from '../src/types';
 
 const DEFAULT_DB_PATH = path.resolve(process.cwd(), 'data', 'certificaciones.db');
-const LEGACY_JSON_PATH = path.resolve(process.cwd(), 'data', 'atesta-db.json');
+// Ruta del respaldo JSON legado; se puede apuntar a otro archivo (pruebas o
+// restauración de respaldos) con SQLITE_LEGACY_JSON_PATH.
+const LEGACY_JSON_PATH = process.env.SQLITE_LEGACY_JSON_PATH
+  ? path.resolve(process.env.SQLITE_LEGACY_JSON_PATH)
+  : path.resolve(process.cwd(), 'data', 'atesta-db.json');
 const AUDIT_LIMIT = 500;
 
 type Row = Record<string, unknown>;
