@@ -15,6 +15,7 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
   const [draft, setDraft] = useState<FirmSettings>(settings);
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const isDrawingRef = useRef(false);
 
@@ -90,9 +91,12 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
     e.preventDefault();
     setSaving(true);
     setSavedMsg(null);
+    setSaveError(null);
     try {
       await onSaveSettings(draft);
       setSavedMsg('Configuración del despacho, firma y sello guardada correctamente.');
+    } catch (err: unknown) {
+      setSaveError(err instanceof Error ? err.message : 'No se pudo guardar la configuración.');
     } finally {
       setSaving(false);
     }
@@ -128,6 +132,12 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
       {savedMsg && (
         <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs px-4 py-2.5 rounded-md">
           {savedMsg}
+        </div>
+      )}
+
+      {saveError && (
+        <div className="bg-red-50 border border-red-200 text-red-800 text-xs px-4 py-2.5 rounded-md">
+          {saveError}
         </div>
       )}
 

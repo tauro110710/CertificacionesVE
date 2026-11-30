@@ -38,6 +38,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   const [selectedClientId, setSelectedClientId] = useState<string | null>(null);
   const [editingClient, setEditingClient] = useState<Partial<Client> | null>(null);
   const [saving, setSaving] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -66,6 +67,7 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   );
 
   const handleOpenNew = () => {
+    setFormError(null);
     setEditingClient({
       personType: 'natural',
       taxId: '',
@@ -86,9 +88,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
     e.preventDefault();
     if (!editingClient) return;
     setSaving(true);
+    setFormError(null);
     try {
       await onSaveClient(editingClient, editingClient.id);
       setEditingClient(null);
+    } catch (err: unknown) {
+      setFormError(err instanceof Error ? err.message : 'No se pudo guardar el expediente.');
     } finally {
       setSaving(false);
     }
@@ -443,6 +448,9 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
           </div>
 
           <div className="flex justify-end gap-2 pt-2">
+            {formError && (
+              <p className="flex-1 text-xs text-[var(--status-err)] self-center">{formError}</p>
+            )}
             <button
               type="button"
               onClick={() => setEditingClient(null)}

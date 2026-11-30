@@ -1,77 +1,42 @@
 import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
-import fs from 'fs';
 import path from 'path';
 import crypto from 'crypto';
 import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
-import { INITIAL_SEED_DB } from './src/data/seedData';
+import { derivePaymentStatus, getStore } from './server/database';
 import {
-  AppDatabase,
   AuditEntry,
   AuthUser,
   Certification,
+  CertificationTemplate,
   Client,
+  ConversionRule,
   ExchangeRate,
   FeePayment,
   FirmSettings,
-  CertificationTemplate,
   CERTIFICATION_TYPE_LABELS,
   CONVERSION_RULE_LABELS,
 } from './src/types';
 
 const PORT = Number(process.env.PORT || 3000);
-const DATA_DIR = path.resolve(process.cwd(), 'data');
-const DB_FILE = path.join(DATA_DIR, 'atesta-db.json');
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const revokedSessionIds = new Set<string>();
-
-function ensureDb(): AppDatabase {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(DB_FILE)) {
-    fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_SEED_DB, null, 2), 'utf-8');
-    return structuredClone(INITIAL_SEED_DB);
-  }
-  try {
-    const raw = fs.readFileSync(DB_FILE, 'utf-8');
-    return JSON.parse(raw) as AppDatabase;
-  } catch {
-    fs.writeFileSync(DB_FILE, JSON.stringify(INITIAL_SEED_DB, null, 2), 'utf-8');
-    return structuredClone(INITIAL_SEED_DB);
-  }
-}
-
-function saveDb(db: AppDatabase): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  const tmpFile = `${DB_FILE}.tmp`;
-  fs.writeFileSync(tmpFile, JSON.stringify(db, null, 2), 'utf-8');
-  fs.renameSync(tmpFile, DB_FILE);
-}
-
-function appendAudit(
-  db: AppDatabase,
-  entry: Omit<AuditEntry, 'id' | 'timestamp'>
-): void {
-  const full: AuditEntry = {
-    id: `aud-${crypto.randomUUID().slice(0, 8)}`,
-    timestamp: new Date().toISOString(),
-    ...entry,
-  };
-  db.auditLogs.unshift(full);
-  if (db.auditLogs.length > 500) {
-    db.auditLogs = db.auditLogs.slice(0, 500);
-  }
-}
+const store = getStore();
+const SESSION_SECRET =
+  (process.env.SESSION_SECRET || '').trim() || store.getOrCreateSecret('session_secret');
 
 function generateVerificationCode(year: string): string {
   const hex1 = crypto.randomBytes(2).toString('hex').toUpperCase();
   const hex2 = crypto.randomBytes(2).toString('hex').toUpperCase();
   return `AT-${year}-${hex1}-${hex2}`;
+}
+
+function uniqueVerificationCode(year: string): string {
+  for (let attempt = 0; attempt < 25; attempt += 1) {
+    const code = generateVerificationCode(year);
+    if (!store.findCertificationByVerificationCode(code)) return code;
+  }
+  throw new Error('No se pudo generar un código de verificación único.');
 }
 
 function hashPasswordScrypt(password: string): string {
@@ -112,10 +77,7 @@ function signSessionToken(user: AuthUser): string {
     exp: Date.now() + SESSION_TTL_MS,
   };
   const encoded = Buffer.from(JSON.stringify(payload), 'utf-8').toString('base64url');
-  const sig = crypto
-    .createHmac('sha256', SESSION_SECRET)
-    .update(encoded)
-    .digest('base64url');
+  const sig = crypto.createHmac('sha256', SESSION_SECRET).update(encoded).digest('base64url');
   return `${encoded}.${sig}`;
 }
 
@@ -134,7 +96,7 @@ function verifySessionToken(token: string): SessionPayload | null {
     if (!payload.jti || !payload.sub || !payload.exp || payload.exp < Date.now()) {
       return null;
     }
-    if (revokedSessionIds.has(payload.jti)) return null;
+    if (store.isSessionRevoked(payload.jti)) return null;
     return payload;
   } catch {
     return null;
@@ -159,23 +121,124 @@ function requireAuth(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-function sanitizeDbForClient(db: AppDatabase): Omit<AppDatabase, 'authAccount'> {
-  const { authAccount: _omitted, ...safeDb } = db;
-  return safeDb;
+function isValidIsoDate(value: unknown): boolean {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split('-').map(Number);
+  const date = new Date(Date.UTC(y, m - 1, d));
+  return (
+    date.getUTCFullYear() === y && date.getUTCMonth() === m - 1 && date.getUTCDate() === d
+  );
+}
+
+function normalizeFee(
+  incoming: Partial<Certification['fee']> | undefined,
+  base: Certification['fee'] | undefined,
+  summaryRate: number
+): Certification['fee'] {
+  const payments = Array.isArray(incoming?.payments)
+    ? incoming!.payments
+    : Array.isArray(base?.payments)
+    ? base!.payments
+    : [];
+  const agreedAmountUsd = Number(incoming?.agreedAmountUsd ?? base?.agreedAmountUsd ?? 0);
+  const fee = {
+    agreedAmountUsd: Number.isFinite(agreedAmountUsd) ? agreedAmountUsd : 0,
+    agreedAmountVes: Number(
+      incoming?.agreedAmountVes ??
+        base?.agreedAmountVes ??
+        (Number.isFinite(agreedAmountUsd) ? agreedAmountUsd : 0) * (summaryRate || 1)
+    ),
+    billingCurrency: (incoming?.billingCurrency ?? base?.billingCurrency ?? 'USD') as 'USD' | 'VES',
+    paymentStatus: incoming?.paymentStatus ?? base?.paymentStatus ?? 'pendiente',
+    payments,
+  };
+  return { ...fee, paymentStatus: derivePaymentStatus(fee) };
+}
+
+function normalizeCertification(
+  payload: Partial<Certification>,
+  existing: Certification | null
+): Certification {
+  const now = new Date().toISOString();
+  const reference = existing ?? ({} as Certification);
+  const merged: Certification = {
+    ...reference,
+    ...payload,
+    id: existing ? existing.id : String(payload.id || ''),
+    certificateNumber: existing ? existing.certificateNumber : null,
+    draftCode: existing ? existing.draftCode : '',
+    verificationCode: existing ? existing.verificationCode : '',
+    status: existing ? existing.status : 'borrador',
+    incomeItems: Array.isArray(payload.incomeItems)
+      ? payload.incomeItems
+      : existing?.incomeItems ?? [],
+    supportingDocuments: Array.isArray(payload.supportingDocuments)
+      ? payload.supportingDocuments
+      : existing?.supportingDocuments ?? [],
+    monthsCount: Math.max(1, Number(payload.monthsCount ?? existing?.monthsCount ?? 1) || 1),
+    appliedSummaryRate:
+      Number(payload.appliedSummaryRate ?? existing?.appliedSummaryRate ?? 0) || 1,
+    type:
+      payload.type && CERTIFICATION_TYPE_LABELS[payload.type] ? payload.type : existing?.type ?? 'ingresos_personales',
+    conversionRule:
+      payload.conversionRule && CONVERSION_RULE_LABELS[payload.conversionRule]
+        ? (payload.conversionRule as ConversionRule)
+        : existing?.conversionRule ?? 'transaction_date',
+    includeSignature: payload.includeSignature ?? existing?.includeSignature ?? true,
+    includeStamp: payload.includeStamp ?? existing?.includeStamp ?? true,
+    createdAt: existing?.createdAt ?? now,
+    updatedAt: now,
+  };
+  merged.fee = normalizeFee(payload.fee, existing?.fee, merged.appliedSummaryRate);
+  return merged;
+}
+
+/** Datos mínimos que puede ver cualquiera que valide un folio por QR. */
+function toPublicCertification(cert: Certification) {
+  return {
+    id: cert.id,
+    certificateNumber: cert.certificateNumber,
+    draftCode: cert.draftCode,
+    verificationCode: cert.verificationCode,
+    type: cert.type,
+    status: cert.status,
+    issuanceDate: cert.issuanceDate,
+    periodStart: cert.periodStart,
+    periodEnd: cert.periodEnd,
+    totalNetUsd: cert.totalNetUsd,
+    totalNetVes: cert.totalNetVes,
+    reprintCount: cert.reprintCount,
+    issuedAt: cert.issuedAt,
+  };
+}
+
+function toPublicClient(client: Client | null) {
+  if (!client) return null;
+  return {
+    name: client.name,
+    taxId: client.taxId,
+    personType: client.personType,
+    activity: client.activity,
+  };
+}
+
+function appendAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry[] {
+  store.appendAudit(entry);
+  return store.listAudit();
 }
 
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
-  // Auth status & session endpoints
+  // ---------------------------------------------------------------- auth
+
   app.get('/api/auth/status', (req, res) => {
-    const db = ensureDb();
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
     const token = extractBearerToken(req);
     const session = token ? verifySessionToken(token) : null;
     res.json({
-      configured: Boolean(envPasscode || db.authAccount),
+      configured: Boolean(envPasscode || store.getAuthAccount()),
       envManaged: Boolean(envPasscode),
       authenticated: Boolean(session),
       user: session ? { username: session.sub, displayName: session.name } : null,
@@ -183,9 +246,8 @@ async function startServer() {
   });
 
   app.post('/api/auth/setup', (req, res) => {
-    const db = ensureDb();
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
-    if (envPasscode || db.authAccount) {
+    if (envPasscode || store.getAuthAccount()) {
       return res.status(409).json({
         error: 'El acceso inicial ya fue configurado. Utilice el formulario de inicio de sesión.',
       });
@@ -199,14 +261,14 @@ async function startServer() {
       return res.status(400).json({ error: 'La contraseña debe tener al menos 6 caracteres.' });
     }
 
-    const displayName = db.settings.accountantName || username;
-    db.authAccount = {
+    const displayName = store.getSettings().accountantName || username;
+    store.setAuthAccount({
       username,
       passwordHash: hashPasswordScrypt(password),
       displayName,
       updatedAt: new Date().toISOString(),
-    };
-    appendAudit(db, {
+    });
+    appendAudit({
       action: 'Acceso Inicial Configurado',
       entityType: 'configuracion',
       entityId: 'auth-account',
@@ -214,7 +276,6 @@ async function startServer() {
       actor: displayName,
       details: `Credenciales iniciales del sistema CERTIFICACIONES VE registradas para el usuario "${username}".`,
     });
-    saveDb(db);
 
     const user: AuthUser = { username, displayName };
     const token = signSessionToken(user);
@@ -222,9 +283,9 @@ async function startServer() {
   });
 
   app.post('/api/auth/login', (req, res) => {
-    const db = ensureDb();
     const envPasscode = (process.env.ADMIN_PASSCODE || '').trim();
     const envUsername = (process.env.ADMIN_USERNAME || 'contador').trim();
+    const settings = store.getSettings();
 
     const username = String(req.body?.username || '').trim();
     const password = String(req.body?.password || '');
@@ -240,55 +301,49 @@ async function startServer() {
       }
       const user: AuthUser = {
         username: envUsername,
-        displayName: db.settings.accountantName || envUsername,
+        displayName: settings.accountantName || envUsername,
       };
-      const token = signSessionToken(user);
-      return res.json({ token, user });
+      return res.json({ token: signSessionToken(user), user });
     }
 
-    if (!db.authAccount) {
+    const account = store.getAuthAccount();
+    if (!account) {
       return res.status(400).json({
         error: 'Aún no se ha configurado el usuario inicial del sistema.',
       });
     }
 
-    const userOk = timingSafeStringMatch(
-      username.toLowerCase(),
-      db.authAccount.username.toLowerCase()
-    );
-    const passOk = verifyPasswordScrypt(password, db.authAccount.passwordHash);
+    const userOk = timingSafeStringMatch(username.toLowerCase(), account.username.toLowerCase());
+    const passOk = verifyPasswordScrypt(password, account.passwordHash);
     if (!userOk || !passOk) {
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
     }
 
     const user: AuthUser = {
-      username: db.authAccount.username,
-      displayName: db.settings.accountantName || db.authAccount.displayName,
+      username: account.username,
+      displayName: settings.accountantName || account.displayName,
     };
-    const token = signSessionToken(user);
-    res.json({ token, user });
+    res.json({ token: signSessionToken(user), user });
   });
 
   app.post('/api/auth/logout', (req, res) => {
     const token = extractBearerToken(req);
     if (token) {
       const session = verifySessionToken(token);
-      if (session) {
-        revokedSessionIds.add(session.jti);
-      }
+      if (session) store.revokeSession(session.jti, session.exp);
     }
     res.json({ ok: true });
   });
 
-  // Bootstrap full database (protected)
+  // ----------------------------------------------------------- bootstrap
+
   app.get('/api/bootstrap', requireAuth, (_req, res) => {
-    const db = ensureDb();
-    res.json(sanitizeDbForClient(db));
+    res.json(store.loadForClient());
   });
 
-  // Clients CRUD
+  // ------------------------------------------------------------- clients
+
   app.post('/api/clients', requireAuth, (req, res) => {
-    const db = ensureDb();
     const payload = req.body as Partial<Client>;
     if (!payload.name?.trim() || !payload.taxId?.trim()) {
       return res.status(400).json({ error: 'Nombre/Razón Social y Cédula/RIF son obligatorios.' });
@@ -311,171 +366,195 @@ async function startServer() {
       createdAt: now,
       updatedAt: now,
     };
-    db.clients.unshift(client);
-    appendAudit(db, {
+    store.insertClient(client);
+    const auditLogs = appendAudit({
       action: 'Cliente Registrado',
       entityType: 'cliente',
       entityId: client.id,
       entityLabel: `${client.name} (${client.taxId})`,
-      actor: db.settings.accountantName,
-      details: `Expediente abierto como Persona ${client.personType === 'juridica' ? 'Jurídica' : 'Natural'}.`,
+      actor: store.getSettings().accountantName,
+      details: `Expediente abierto como Persona ${
+        client.personType === 'juridica' ? 'Jurídica' : 'Natural'
+      }.`,
     });
-    saveDb(db);
-    res.status(201).json({ client, auditLogs: db.auditLogs });
+    res.status(201).json({ client, auditLogs });
   });
 
   app.put('/api/clients/:id', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.clients.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Cliente no encontrado.' });
-    const existing = db.clients[idx];
+    const existing = store.getClient(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Cliente no encontrado.' });
     const payload = req.body as Partial<Client>;
+    const name = (payload.name ?? existing.name).trim();
+    const taxId = (payload.taxId ?? existing.taxId).trim().toUpperCase();
+    if (!name || !taxId) {
+      return res.status(400).json({ error: 'Nombre/Razón Social y Cédula/RIF son obligatorios.' });
+    }
     const updated: Client = {
       ...existing,
+      personType:
+        payload.personType === 'juridica' || payload.personType === 'natural'
+          ? payload.personType
+          : existing.personType,
       ...payload,
       id: existing.id,
-      taxId: (payload.taxId ?? existing.taxId).trim().toUpperCase(),
-      name: (payload.name ?? existing.name).trim(),
+      name,
+      taxId,
+      status: payload.status === 'archivado' ? 'archivado' : payload.status === 'activo' ? 'activo' : existing.status,
+      createdAt: existing.createdAt,
       updatedAt: new Date().toISOString(),
     };
-    db.clients[idx] = updated;
-    appendAudit(db, {
+    store.updateClient(updated);
+    const auditLogs = appendAudit({
       action: 'Expediente Actualizado',
       entityType: 'cliente',
       entityId: updated.id,
       entityLabel: `${updated.name} (${updated.taxId})`,
-      actor: db.settings.accountantName,
+      actor: store.getSettings().accountantName,
       details: `Actualización de datos del expediente (${updated.status}).`,
     });
-    saveDb(db);
-    res.json({ client: updated, auditLogs: db.auditLogs });
+    res.json({ client: updated, auditLogs });
   });
 
-  // Certifications Create / Update
+  // ------------------------------------------------------ certifications
+
   app.post('/api/certifications', requireAuth, (req, res) => {
-    const db = ensureDb();
     const payload = req.body as Partial<Certification>;
     if (!payload.clientId) {
       return res.status(400).json({ error: 'Debe seleccionar un cliente del expediente.' });
     }
+    const client = store.getClient(payload.clientId);
+    if (!client) {
+      return res.status(400).json({ error: 'El cliente seleccionado no existe en el expediente.' });
+    }
     const now = new Date().toISOString();
-    const year = (payload.issuanceDate || now.slice(0, 10)).slice(0, 4);
-    const nextDraftSeq = db.certifications.length + 1;
-    const cert: Certification = {
-      ...(payload as Certification),
-      id: `cert-${crypto.randomUUID().slice(0, 8)}`,
-      certificateNumber: null,
-      draftCode: `BORR-${String(nextDraftSeq).padStart(4, '0')}`,
-      verificationCode: generateVerificationCode(year),
-      status: payload.status === 'en_revision' ? 'en_revision' : 'borrador',
-      reprintCount: 0,
-      issuedAt: null,
-      createdAt: now,
-      updatedAt: now,
-    };
-    db.certifications.unshift(cert);
-    const client = db.clients.find((c) => c.id === cert.clientId);
-    appendAudit(db, {
+    const issuanceDate = isValidIsoDate(payload.issuanceDate)
+      ? payload.issuanceDate!
+      : now.slice(0, 10);
+    const year = issuanceDate.slice(0, 4);
+
+    const cert = normalizeCertification(
+      {
+        ...payload,
+        id: `cert-${crypto.randomUUID().slice(0, 8)}`,
+        issuanceDate,
+        status: payload.status === 'en_revision' ? 'en_revision' : 'borrador',
+      },
+      null
+    );
+    cert.draftCode = store.nextDraftCode();
+    cert.verificationCode = uniqueVerificationCode(year);
+    cert.issuedAt = null;
+    cert.reprintCount = 0;
+
+    store.insertCertification(cert);
+    const auditLogs = appendAudit({
       action: 'Borrador Creado',
       entityType: 'certificacion',
       entityId: cert.id,
       entityLabel: cert.draftCode,
-      actor: db.settings.accountantName,
-      details: `Nuevo expediente de certificación (${CERTIFICATION_TYPE_LABELS[cert.type]}) para ${client?.name || cert.clientId}.`,
+      actor: store.getSettings().accountantName,
+      details: `Nuevo expediente de certificación (${CERTIFICATION_TYPE_LABELS[cert.type]}) para ${client.name}.`,
     });
-    saveDb(db);
-    res.status(201).json({ certification: cert, auditLogs: db.auditLogs });
+    res.status(201).json({ certification: cert, auditLogs });
   });
 
   app.put('/api/certifications/:id', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.certifications.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Certificación no encontrada.' });
-    const existing = db.certifications[idx];
+    const existing = store.getCertification(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Certificación no encontrada.' });
     if (existing.status === 'emitida' || existing.status === 'anulada') {
       return res.status(409).json({
-        error: 'Una certificación emitida o anulada no puede modificarse directamente. Cree una nueva o anule el folio.',
+        error:
+          'Una certificación emitida o anulada no puede modificarse directamente. Cree una nueva o anule el folio.',
       });
     }
     const payload = req.body as Partial<Certification>;
-    const updated: Certification = {
-      ...existing,
-      ...payload,
-      id: existing.id,
-      certificateNumber: existing.certificateNumber,
-      draftCode: existing.draftCode,
-      verificationCode: existing.verificationCode,
-      updatedAt: new Date().toISOString(),
-    };
-    db.certifications[idx] = updated;
-    appendAudit(db, {
+    const clientId = payload.clientId ?? existing.clientId;
+    if (!store.getClient(clientId)) {
+      return res.status(400).json({ error: 'El cliente seleccionado no existe en el expediente.' });
+    }
+    const updated = normalizeCertification(payload, existing);
+    updated.clientId = clientId;
+
+    store.updateCertification(updated);
+    const auditLogs = appendAudit({
       action: 'Certificación Guardada',
       entityType: 'certificacion',
       entityId: updated.id,
       entityLabel: updated.certificateNumber || updated.draftCode,
-      actor: db.settings.accountantName,
+      actor: store.getSettings().accountantName,
       details: `Actualización de cálculos, documentos o redacción (${updated.status}).`,
     });
-    saveDb(db);
-    res.json({ certification: updated, auditLogs: db.auditLogs });
+    res.json({ certification: updated, auditLogs });
   });
 
-  // Issue Certification (Assign consecutive number atomically)
   app.post('/api/certifications/:id/issue', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.certifications.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Certificación no encontrada.' });
-    const cert = db.certifications[idx];
-    if (cert.status === 'emitida') {
+    const existing = store.getCertification(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    if (existing.status === 'emitida') {
       return res.status(409).json({ error: 'Esta certificación ya fue emitida oficialmente.' });
     }
-    if (cert.status === 'anulada') {
+    if (existing.status === 'anulada') {
       return res.status(409).json({ error: 'No se puede emitir una certificación anulada.' });
     }
 
-    const year = (cert.issuanceDate || new Date().toISOString().slice(0, 10)).slice(0, 4);
-    const seq = db.settings.nextSequence || 1;
-    const padded = String(seq).padStart(db.settings.numberPadding || 4, '0');
-    const prefix = db.settings.numberPrefix || 'CERT';
-    const certificateNumber = `${prefix}-${year}-${padded}`;
+    const settings = store.getSettings();
+    const year = (existing.issuanceDate || new Date().toISOString().slice(0, 10)).slice(0, 4);
+    const prefix = settings.numberPrefix || 'CERT';
+    const padding = Math.max(1, Number(settings.numberPadding) || 4);
+    let seq = Math.max(1, Number(settings.nextSequence) || 1);
+    let certificateNumber = `${prefix}-${year}-${String(seq).padStart(padding, '0')}`;
+    // Evita folios duplicados si el consecutivo configurado quedó por debajo
+    // de uno ya emitido (por ejemplo, al restaurar un respaldo).
+    while (store.certificateNumberExists(certificateNumber) && seq < 1_000_000) {
+      seq += 1;
+      certificateNumber = `${prefix}-${year}-${String(seq).padStart(padding, '0')}`;
+    }
 
     const now = new Date().toISOString();
-    const issuedCert: Certification = {
-      ...cert,
-      ...(req.body as Partial<Certification>),
-      id: cert.id,
-      certificateNumber,
-      status: 'emitida',
-      issuedAt: now,
-      updatedAt: now,
-    };
+    const issued = normalizeCertification(req.body as Partial<Certification>, existing);
+    issued.certificateNumber = certificateNumber;
+    issued.status = 'emitida';
+    issued.issuedAt = now;
+    issued.annulledAt = null;
+    issued.annulledReason = '';
+    issued.updatedAt = now;
 
-    db.certifications[idx] = issuedCert;
-    db.settings.nextSequence = seq + 1;
+    store.updateCertification(issued);
+    store.saveSettings({ ...settings, nextSequence: seq + 1 });
 
-    const client = db.clients.find((c) => c.id === issuedCert.clientId);
-    appendAudit(db, {
+    const client = store.getClient(issued.clientId);
+    const auditLogs = appendAudit({
       action: 'Certificación Emitida',
       entityType: 'certificacion',
-      entityId: issuedCert.id,
+      entityId: issued.id,
       entityLabel: certificateNumber,
-      actor: db.settings.accountantName,
-      details: `Emisión oficial con consecutivo ${certificateNumber} y código ${issuedCert.verificationCode} para ${client?.name || 'Cliente'} (USD ${issuedCert.totalNetUsd.toFixed(2)}).`,
+      actor: settings.accountantName,
+      details: `Emisión oficial con consecutivo ${certificateNumber} y código ${
+        issued.verificationCode
+      } para ${client?.name || 'Cliente'} (USD ${issued.totalNetUsd.toFixed(2)}).`,
     });
-    saveDb(db);
-    res.json({ certification: issuedCert, settings: db.settings, auditLogs: db.auditLogs });
+    res.json({
+      certification: issued,
+      settings: store.getSettings(),
+      auditLogs,
+    });
   });
 
-  // Annul Certification
   app.post('/api/certifications/:id/annul', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.certifications.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    const existing = store.getCertification(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    if (existing.status === 'anulada') {
+      return res.status(409).json({ error: 'Esta certificación ya se encuentra anulada.' });
+    }
+    if (existing.status !== 'emitida') {
+      return res.status(409).json({
+        error: 'Solo puede anularse un folio emitido. Un borrador puede descartarse sin anulación.',
+      });
+    }
     const reason = String(req.body?.reason || '').trim();
     if (!reason) {
       return res.status(400).json({ error: 'Debe indicar el motivo de anulación para la auditoría.' });
     }
-    const existing = db.certifications[idx];
     const now = new Date().toISOString();
     const updated: Certification = {
       ...existing,
@@ -484,207 +563,243 @@ async function startServer() {
       annulledReason: reason,
       updatedAt: now,
     };
-    db.certifications[idx] = updated;
-    appendAudit(db, {
+    store.updateCertification(updated);
+    const auditLogs = appendAudit({
       action: 'Certificación Anulada',
       entityType: 'certificacion',
       entityId: updated.id,
       entityLabel: updated.certificateNumber || updated.draftCode,
-      actor: db.settings.accountantName,
+      actor: store.getSettings().accountantName,
       details: `Anulación registrada. Motivo: ${reason}`,
     });
-    saveDb(db);
-    res.json({ certification: updated, auditLogs: db.auditLogs });
+    res.json({ certification: updated, auditLogs });
   });
 
-  // Log PDF Reprint
   app.post('/api/certifications/:id/reprint', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.certifications.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Certificación no encontrada.' });
-    const existing = db.certifications[idx];
+    const existing = store.getCertification(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    if (existing.status !== 'emitida') {
+      return res.status(409).json({
+        error: 'Solo se registran reimpresiones de folios emitidos oficialmente.',
+      });
+    }
     const updated: Certification = {
       ...existing,
       reprintCount: (existing.reprintCount || 0) + 1,
       updatedAt: new Date().toISOString(),
     };
-    db.certifications[idx] = updated;
-    appendAudit(db, {
+    store.updateCertification(updated);
+    const auditLogs = appendAudit({
       action: 'PDF Generado / Reimpreso',
       entityType: 'certificacion',
       entityId: updated.id,
       entityLabel: updated.certificateNumber || updated.draftCode,
-      actor: db.settings.accountantName,
+      actor: store.getSettings().accountantName,
       details: `Descarga / reimpresión N° ${updated.reprintCount} del documento PDF.`,
     });
-    saveDb(db);
-    res.json({ certification: updated, auditLogs: db.auditLogs });
+    res.json({ certification: updated, auditLogs });
   });
 
-  // Fee Payments
-  app.post('/api/certifications/:id/payments', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.certifications.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Certificación no encontrada.' });
+  // ----------------------------------------------------- fee payments
 
-    const cert = db.certifications[idx];
+  app.post('/api/certifications/:id/payments', requireAuth, (req, res) => {
+    const cert = store.getCertification(req.params.id);
+    if (!cert) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    if (cert.status === 'anulada') {
+      return res.status(409).json({ error: 'No se registran pagos sobre folios anulados.' });
+    }
+
     const payload = req.body as Partial<FeePayment> & { markExempt?: boolean };
+    const settings = store.getSettings();
 
     if (payload.markExempt) {
-      cert.fee.paymentStatus = 'exonerado';
+      cert.fee = { ...cert.fee, paymentStatus: 'exonerado' };
       cert.updatedAt = new Date().toISOString();
-      appendAudit(db, {
+      store.updateCertification(cert);
+      const auditLogs = appendAudit({
         action: 'Honorario Exonerado',
         entityType: 'honorario',
         entityId: cert.id,
         entityLabel: cert.certificateNumber || cert.draftCode,
-        actor: db.settings.accountantName,
+        actor: settings.accountantName,
         details: 'Honorario profesional marcado como exonerado.',
       });
-      saveDb(db);
-      return res.json({ certification: cert, auditLogs: db.auditLogs });
+      return res.json({ certification: cert, auditLogs });
+    }
+
+    if (cert.fee.paymentStatus === 'exonerado') {
+      return res.status(409).json({ error: 'Este honorario está exonerado; no admite abonos.' });
     }
 
     const amountUsd = Number(payload.amountUsd || 0);
-    if (amountUsd <= 0) {
+    if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
       return res.status(400).json({ error: 'El monto del abono debe ser mayor a cero.' });
     }
+    const paymentDate = isValidIsoDate(payload.date)
+      ? payload.date!
+      : new Date().toISOString().slice(0, 10);
+    const rateUsed = Number(payload.rateUsed || cert.appliedSummaryRate || 1);
 
     const payment: FeePayment = {
       id: `pay-${crypto.randomUUID().slice(0, 8)}`,
-      date: payload.date || new Date().toISOString().slice(0, 10),
+      date: paymentDate,
       amountUsd,
-      amountVes: Number(payload.amountVes || 0),
-      rateUsed: Number(payload.rateUsed || cert.appliedSummaryRate || 56.84),
+      amountVes: Number(payload.amountVes || amountUsd * rateUsed),
+      rateUsed: rateUsed > 0 ? rateUsed : 1,
       method: payload.method || 'Transferencia Bancaria',
       reference: String(payload.reference || 'S/N'),
       notes: String(payload.notes || ''),
     };
 
-    cert.fee.payments.push(payment);
-    const totalPaid = cert.fee.payments.reduce((acc, p) => acc + p.amountUsd, 0);
-    if (totalPaid >= cert.fee.agreedAmountUsd - 0.01) {
-      cert.fee.paymentStatus = 'pagado';
-    } else if (totalPaid > 0) {
-      cert.fee.paymentStatus = 'parcial';
-    } else {
-      cert.fee.paymentStatus = 'pendiente';
-    }
+    cert.fee = {
+      ...cert.fee,
+      payments: [...cert.fee.payments, payment],
+      paymentStatus: derivePaymentStatus({
+        ...cert.fee,
+        payments: [...cert.fee.payments, payment],
+      }),
+    };
     cert.updatedAt = new Date().toISOString();
+    store.updateCertification(cert);
 
-    appendAudit(db, {
+    const auditLogs = appendAudit({
       action: 'Pago de Honorario Registrado',
       entityType: 'honorario',
       entityId: cert.id,
       entityLabel: cert.certificateNumber || cert.draftCode,
-      actor: db.settings.accountantName,
-      details: `Abono de USD ${amountUsd.toFixed(2)} (${payment.method}, Ref. ${payment.reference}). Estado: ${cert.fee.paymentStatus}.`,
+      actor: settings.accountantName,
+      details: `Abono de USD ${amountUsd.toFixed(2)} (${payment.method}, Ref. ${
+        payment.reference
+      }). Estado: ${cert.fee.paymentStatus}.`,
     });
-    saveDb(db);
-    res.json({ certification: cert, auditLogs: db.auditLogs });
+    res.json({ certification: cert, auditLogs });
   });
 
-  // Update Fee Agreed Amount
   app.put('/api/certifications/:id/fee', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.certifications.findIndex((c) => c.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Certificación no encontrada.' });
-    const cert = db.certifications[idx];
-    const agreedUsd = Number(req.body?.agreedAmountUsd ?? cert.fee.agreedAmountUsd);
-    const agreedVes = Number(req.body?.agreedAmountVes ?? cert.fee.agreedAmountVes);
-    cert.fee.agreedAmountUsd = agreedUsd;
-    cert.fee.agreedAmountVes = agreedVes;
-    const totalPaid = cert.fee.payments.reduce((acc, p) => acc + p.amountUsd, 0);
-    if (cert.fee.paymentStatus !== 'exonerado') {
-      if (agreedUsd <= 0 || totalPaid >= agreedUsd - 0.01) {
-        cert.fee.paymentStatus = 'pagado';
-      } else if (totalPaid > 0) {
-        cert.fee.paymentStatus = 'parcial';
-      } else {
-        cert.fee.paymentStatus = 'pendiente';
-      }
+    const cert = store.getCertification(req.params.id);
+    if (!cert) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    if (cert.status === 'anulada') {
+      return res.status(409).json({ error: 'No se modifican honorarios de folios anulados.' });
     }
+    const agreedUsd = Number(req.body?.agreedAmountUsd ?? cert.fee.agreedAmountUsd);
+    if (!Number.isFinite(agreedUsd) || agreedUsd < 0) {
+      return res.status(400).json({ error: 'El monto pactado no es válido.' });
+    }
+    const agreedVes = Number(
+      req.body?.agreedAmountVes ?? cert.fee.agreedAmountVes
+    );
+    const fee = {
+      ...cert.fee,
+      agreedAmountUsd: agreedUsd,
+      agreedAmountVes: Number.isFinite(agreedVes) ? agreedVes : cert.fee.agreedAmountVes,
+    };
+    cert.fee = { ...fee, paymentStatus: derivePaymentStatus(fee) };
     cert.updatedAt = new Date().toISOString();
-    saveDb(db);
-    res.json({ certification: cert });
+    store.updateCertification(cert);
+    const auditLogs = appendAudit({
+      action: 'Honorario Actualizado',
+      entityType: 'honorario',
+      entityId: cert.id,
+      entityLabel: cert.certificateNumber || cert.draftCode,
+      actor: store.getSettings().accountantName,
+      details: `Monto pactado ajustado a USD ${agreedUsd.toFixed(2)}. Estado: ${
+        cert.fee.paymentStatus
+      }.`,
+    });
+    res.json({ certification: cert, auditLogs });
   });
 
-  // Exchange Rates CRUD
+  // --------------------------------------------------------------- rates
+
   app.post('/api/rates', requireAuth, (req, res) => {
-    const db = ensureDb();
     const payload = req.body as Partial<ExchangeRate>;
-    if (!payload.date || !payload.usdToVes || Number(payload.usdToVes) <= 0) {
-      return res.status(400).json({ error: 'Fecha y tasa BCV válida son obligatorias.' });
+    if (!isValidIsoDate(payload.date)) {
+      return res.status(400).json({ error: 'Indique una fecha válida (AAAA-MM-DD).' });
     }
-    const existingIdx = db.rates.findIndex((r) => r.date === payload.date);
-    const rate: ExchangeRate = {
-      id: existingIdx >= 0 ? db.rates[existingIdx].id : `r-${payload.date}`,
-      date: payload.date,
-      usdToVes: Number(Number(payload.usdToVes).toFixed(4)),
-      source: payload.source || 'BCV Oficial',
+    const value = Number(payload.usdToVes);
+    if (!Number.isFinite(value) || value <= 0) {
+      return res.status(400).json({ error: 'La tasa BCV debe ser un número mayor a cero.' });
+    }
+    const allowedSources: ExchangeRate['source'][] = ['BCV Oficial', 'Referencial', 'Manual'];
+    const source = allowedSources.includes(payload.source as ExchangeRate['source'])
+      ? (payload.source as ExchangeRate['source'])
+      : 'BCV Oficial';
+
+    const rate = store.upsertRate({
+      id: `r-${payload.date}`,
+      date: payload.date!,
+      usdToVes: Number(Number(value).toFixed(4)),
+      source,
       notes: payload.notes?.trim() || '',
-    };
-    if (existingIdx >= 0) {
-      db.rates[existingIdx] = rate;
-    } else {
-      db.rates.push(rate);
-      db.rates.sort((a, b) => b.date.localeCompare(a.date));
-    }
-    appendAudit(db, {
+    });
+
+    const auditLogs = appendAudit({
       action: 'Tasa BCV Registrada',
       entityType: 'tasa',
       entityId: rate.id,
       entityLabel: `${rate.date} · Bs. ${rate.usdToVes.toFixed(4)}`,
-      actor: db.settings.accountantName,
+      actor: store.getSettings().accountantName,
       details: `Tasa ${rate.source} fijada en Bs. ${rate.usdToVes.toFixed(4)} / USD.`,
     });
-    saveDb(db);
-    res.json({ rates: db.rates, auditLogs: db.auditLogs });
+    res.json({ rates: store.listRates(), auditLogs });
   });
 
   app.delete('/api/rates/:id', requireAuth, (req, res) => {
-    const db = ensureDb();
-    if (db.rates.length <= 1) {
+    const rate = store.getRate(req.params.id);
+    if (!rate) return res.status(404).json({ error: 'Tasa no encontrada.' });
+    if (store.countRates() <= 1) {
       return res.status(400).json({ error: 'Debe mantener al menos una tasa de cambio de referencia.' });
     }
-    db.rates = db.rates.filter((r) => r.id !== req.params.id);
-    saveDb(db);
-    res.json({ rates: db.rates });
+    store.deleteRate(rate.id);
+    const auditLogs = appendAudit({
+      action: 'Tasa BCV Eliminada',
+      entityType: 'tasa',
+      entityId: rate.id,
+      entityLabel: `${rate.date} · Bs. ${rate.usdToVes.toFixed(4)}`,
+      actor: store.getSettings().accountantName,
+      details: `Se eliminó la tasa ${rate.source} del ${rate.date}.`,
+    });
+    res.json({ rates: store.listRates(), auditLogs });
   });
 
-  // Templates CRUD
+  // ----------------------------------------------------------- templates
+
   app.put('/api/templates/:id', requireAuth, (req, res) => {
-    const db = ensureDb();
-    const idx = db.templates.findIndex((t) => t.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ error: 'Plantilla no encontrada.' });
+    const templates = store.listTemplates();
+    const existing = templates.find((t) => t.id === req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Plantilla no encontrada.' });
+    const payload = req.body as Partial<CertificationTemplate>;
     const updated: CertificationTemplate = {
-      ...db.templates[idx],
-      ...(req.body as Partial<CertificationTemplate>),
-      id: db.templates[idx].id,
+      ...existing,
+      ...payload,
+      id: existing.id,
+      name: payload.name?.trim() || existing.name,
+      bodyTemplate: payload.bodyTemplate ?? existing.bodyTemplate,
       updatedAt: new Date().toISOString(),
     };
-    db.templates[idx] = updated;
-    appendAudit(db, {
+    store.updateTemplate(updated);
+    const auditLogs = appendAudit({
       action: 'Plantilla Actualizada',
       entityType: 'plantilla',
       entityId: updated.id,
       entityLabel: updated.name,
-      actor: db.settings.accountantName,
+      actor: store.getSettings().accountantName,
       details: `Modificación de plantilla normativa (${updated.normativeRef}).`,
     });
-    saveDb(db);
-    res.json({ template: updated, auditLogs: db.auditLogs });
+    res.json({ template: updated, auditLogs });
   });
 
   app.post('/api/templates', requireAuth, (req, res) => {
-    const db = ensureDb();
     const payload = req.body as Partial<CertificationTemplate>;
     if (!payload.name?.trim() || !payload.bodyTemplate?.trim()) {
       return res.status(400).json({ error: 'Nombre y cuerpo de la plantilla son obligatorios.' });
     }
     const created: CertificationTemplate = {
       id: `tpl-${crypto.randomUUID().slice(0, 8)}`,
-      type: payload.type || 'ingresos_personales',
+      type:
+        payload.type && CERTIFICATION_TYPE_LABELS[payload.type]
+          ? payload.type
+          : 'ingresos_personales',
       name: payload.name.trim(),
       normativeRef: payload.normativeRef?.trim() || 'NIEA 4410',
       headerTitle: payload.headerTitle?.trim() || 'CERTIFICACIÓN DE INGRESOS',
@@ -693,67 +808,78 @@ async function startServer() {
       isDefault: false,
       updatedAt: new Date().toISOString(),
     };
-    db.templates.push(created);
-    saveDb(db);
-    res.status(201).json({ template: created });
+    store.insertTemplate(created);
+    const auditLogs = appendAudit({
+      action: 'Plantilla Creada',
+      entityType: 'plantilla',
+      entityId: created.id,
+      entityLabel: created.name,
+      actor: store.getSettings().accountantName,
+      details: `Nueva plantilla normativa (${created.normativeRef}).`,
+    });
+    res.status(201).json({ template: created, auditLogs });
   });
 
-  // Firm Settings
+  // ------------------------------------------------------------ settings
+
   app.put('/api/settings', requireAuth, (req, res) => {
-    const db = ensureDb();
     const payload = req.body as Partial<FirmSettings>;
-    db.settings = {
-      ...db.settings,
+    const current = store.getSettings();
+    const merged: FirmSettings = {
+      ...current,
       ...payload,
-      stampConfig: {
-        ...db.settings.stampConfig,
-        ...(payload.stampConfig || {}),
-      },
+      stampConfig: { ...current.stampConfig, ...(payload.stampConfig || {}) },
+      nextSequence: Math.max(1, Math.floor(Number(payload.nextSequence ?? current.nextSequence) || 1)),
+      numberPadding: Math.min(
+        10,
+        Math.max(1, Math.floor(Number(payload.numberPadding ?? current.numberPadding) || 4))
+      ),
+      numberPrefix: (payload.numberPrefix ?? current.numberPrefix).trim().toUpperCase() || 'CERT',
     };
-    appendAudit(db, {
+    store.saveSettings(merged);
+    const auditLogs = appendAudit({
       action: 'Configuración Actualizada',
       entityType: 'configuracion',
       entityId: 'firm-settings',
-      entityLabel: db.settings.accountantName,
-      actor: db.settings.accountantName,
+      entityLabel: merged.accountantName,
+      actor: merged.accountantName,
       details: 'Actualización de perfil profesional, firma, sello o numeración consecutiva.',
     });
-    saveDb(db);
-    res.json({ settings: db.settings, auditLogs: db.auditLogs });
+    res.json({ settings: store.getSettings(), auditLogs });
   });
 
-  // Verification Lookup (Public QR endpoint — sanitized)
+  // -------------------------------------- verificación pública (QR / folio)
+
   app.get('/api/verify/:query', (req, res) => {
-    const db = ensureDb();
-    const q = decodeURIComponent(req.params.query || '').trim().toUpperCase();
+    const q = decodeURIComponent(req.params.query || '').trim();
     if (!q) {
-      return res.status(400).json({ error: 'Ingrese un número de certificación o código de verificación.' });
+      return res.status(400).json({
+        error: 'Ingrese un número de certificación o código de verificación.',
+      });
     }
-    const cert = db.certifications.find(
-      (c) =>
-        (c.certificateNumber && c.certificateNumber.toUpperCase() === q) ||
-        c.verificationCode.toUpperCase() === q
-    );
+    const cert = store.findCertificationByQuery(q);
     if (!cert) {
       return res.status(404).json({
         valid: false,
-        error: 'No se encontró ninguna certificación registrada con ese número o código de verificación.',
+        error:
+          'No se encontró ninguna certificación registrada con ese número o código de verificación.',
       });
     }
-    const client = db.clients.find((cl) => cl.id === cert.clientId);
+    const settings = store.getSettings();
     res.json({
       valid: cert.status === 'emitida',
-      certification: cert,
-      client,
+      certification: toPublicCertification(cert),
+      client: toPublicClient(store.getClient(cert.clientId)),
       settings: {
-        firmName: db.settings.firmName,
-        accountantName: db.settings.accountantName,
-        cpcNumber: db.settings.cpcNumber,
+        firmName: settings.firmName,
+        accountantName: settings.accountantName,
+        cpcNumber: settings.cpcNumber,
       },
     });
   });
 
-  // AI Assisted Drafting using @google/genai (Server-side only, protected)
+  // ------------------------------------------- redacción asistida (Gemini)
+
   app.post('/api/ai/draft', requireAuth, async (req, res) => {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
@@ -763,13 +889,14 @@ async function startServer() {
       });
     }
 
-    const { certification, client, settings, tone = 'Formal Bancario', extraInstructions = '' } = req.body as {
-      certification: Certification;
-      client: Client;
-      settings: FirmSettings;
-      tone?: string;
-      extraInstructions?: string;
-    };
+    const { certification, client, settings, tone = 'Formal Bancario', extraInstructions = '' } =
+      req.body as {
+        certification: Certification;
+        client: Client;
+        settings: FirmSettings;
+        tone?: string;
+        extraInstructions?: string;
+      };
 
     if (!certification || !client) {
       return res.status(400).json({ error: 'Faltan datos de la certificación o del cliente.' });
@@ -869,7 +996,8 @@ Reglas estrictas:
     }
   });
 
-  // Vite integration in development / static files in production
+  // ----------------------------------------------------- Vite / estáticos
+
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },
@@ -884,9 +1012,20 @@ Reglas estrictas:
     });
   }
 
+  // Respuestas JSON ante errores inesperados, en lugar de HTML del stack.
+  app.use((err: Error, _req: Request, res: Response, _next: NextFunction) => {
+    console.error('[server] Error no controlado:', err);
+    if (res.headersSent) return;
+    res.status(500).json({ error: 'Error interno del servidor.' });
+  });
+
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`CERTIFICACIONES VE server running on http://0.0.0.0:${PORT}`);
+    console.log(`[db] SQLite local: ${store.filePath}`);
   });
 }
 
-startServer();
+startServer().catch((err) => {
+  console.error('No se pudo iniciar CERTIFICACIONES VE:', err);
+  process.exit(1);
+});

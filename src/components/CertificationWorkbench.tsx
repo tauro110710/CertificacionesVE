@@ -142,7 +142,6 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
   const [payAmountUsd, setPayAmountUsd] = useState('');
   const [payMethod, setPayMethod] = useState<PaymentMethod>('Transferencia Bancaria');
   const [payRef, setPayRef] = useState('');
-  const [payDate] = useState(new Date().toISOString().slice(0, 10));
 
   const isLocked = cert.status === 'emitida' || cert.status === 'anulada';
   const currentClient = useMemo(
@@ -477,20 +476,28 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
     }
     const amt = Number(payAmountUsd);
     if (!amt || amt <= 0) return;
-    const rate = findRateForDate(rates, payDate).usdToVes;
-    const updated = await onAddPayment(cert.id, {
-      date: payDate,
-      amountUsd: amt,
-      amountVes: round2(amt * rate),
-      rateUsed: rate,
-      method: payMethod,
-      reference: payRef || 'S/N',
-      notes: 'Registrado desde expediente de certificación',
-    });
-    setCert(updated);
-    setPayAmountUsd('');
-    setPayRef('');
-    setFeedback({ type: 'ok', text: `Abono de USD ${formatUSD(amt)} registrado.` });
+    const today = new Date().toISOString().slice(0, 10);
+    const rate = findRateForDate(rates, today).usdToVes;
+    try {
+      const updated = await onAddPayment(cert.id, {
+        date: today,
+        amountUsd: amt,
+        amountVes: round2(amt * rate),
+        rateUsed: rate,
+        method: payMethod,
+        reference: payRef || 'S/N',
+        notes: 'Registrado desde expediente de certificación',
+      });
+      setCert(updated);
+      setPayAmountUsd('');
+      setPayRef('');
+      setFeedback({ type: 'ok', text: `Abono de USD ${formatUSD(amt)} registrado.` });
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'No se pudo registrar el abono.',
+      });
+    }
   };
 
   const totalPaidUsd = cert.fee.payments.reduce((acc, p) => acc + p.amountUsd, 0);

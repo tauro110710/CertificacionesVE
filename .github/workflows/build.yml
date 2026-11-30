@@ -1,0 +1,41 @@
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Typecheck y build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: latest
+
+      - name: Instalar dependencias
+        run: bun install --frozen-lockfile
+
+      - name: Verificar tipos
+        run: bunx tsc --noEmit
+
+      - name: Compilar
+        run: bun run build
+
+      - name: Subir artefacto (dist)
+        uses: actions/upload-artifact@v4
+        with:
+          name: certificaciones-ve-dist
+          path: dist
+          if-no-files-found: error
+          retention-days: 14

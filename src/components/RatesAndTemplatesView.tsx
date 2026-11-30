@@ -25,6 +25,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
   const [source, setSource] = useState<'BCV Oficial' | 'Referencial' | 'Manual'>('BCV Oficial');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const [calcAmount, setCalcAmount] = useState('1000');
   const [calcCurrency, setCalcCurrency] = useState<'USD' | 'VES'>('USD');
@@ -41,14 +42,29 @@ export const RatesView: React.FC<RatesViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usdToVes || Number(usdToVes) <= 0) return;
+    if (!usdToVes || Number(usdToVes) <= 0) {
+      setError('Indique una tasa mayor a cero.');
+      return;
+    }
     setSaving(true);
+    setError(null);
     try {
       await onSaveRate({ date, usdToVes: Number(usdToVes), source, notes });
       setUsdToVes('');
       setNotes('');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar la tasa.');
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleDelete = async (id: string) => {
+    setError(null);
+    try {
+      await onDeleteRate(id);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar la tasa.');
     }
   };
 
@@ -175,6 +191,12 @@ export const RatesView: React.FC<RatesViewProps> = ({
             </div>
           </div>
 
+          {error && (
+            <p className="text-xs text-[var(--status-err)] border-l-2 border-[var(--status-err)] pl-2">
+              {error}
+            </p>
+          )}
+
           <div className="flex flex-wrap items-end gap-3">
             <div className="flex-1 min-w-[200px]">
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
@@ -226,7 +248,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
                 <td className="py-2.5 px-4 text-right">
                   <button
                     type="button"
-                    onClick={() => onDeleteRate(r.id)}
+                    onClick={() => void handleDelete(r.id)}
                     className="text-[var(--text-subtle)] hover:text-red-500 p-1 cursor-pointer"
                     title="Eliminar tasa"
                   >
@@ -275,6 +297,7 @@ export const TemplatesView: React.FC<TemplatesViewProps> = ({
   const [draft, setDraft] = useState<CertificationTemplate>(active);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
   const handleSelect = (tpl: CertificationTemplate) => {
     setSelectedId(tpl.id);
@@ -283,17 +306,23 @@ export const TemplatesView: React.FC<TemplatesViewProps> = ({
   };
 
   const handleSave = async () => {
+    if (!draft) return;
     setSaving(true);
+    setError(null);
     try {
       await onSaveTemplate(draft);
       setMsg('Plantilla actualizada correctamente.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo guardar la plantilla.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleCreateCopy = async () => {
+    if (!draft) return;
     setSaving(true);
+    setError(null);
     try {
       await onCreateTemplate({
         ...draft,
@@ -301,6 +330,8 @@ export const TemplatesView: React.FC<TemplatesViewProps> = ({
         isDefault: false,
       });
       setMsg('Nueva plantilla creada.');
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : 'No se pudo crear la plantilla.');
     } finally {
       setSaving(false);
     }
@@ -364,6 +395,12 @@ export const TemplatesView: React.FC<TemplatesViewProps> = ({
             {msg && (
               <p className="text-xs bg-[var(--accent-soft-bg)] text-[var(--status-ok)] border border-[var(--border-hairline)] rounded px-3 py-2">
                 {msg}
+              </p>
+            )}
+
+            {error && (
+              <p className="text-xs text-[var(--status-err)] border border-[var(--border-hairline)] rounded px-3 py-2">
+                {error}
               </p>
             )}
 

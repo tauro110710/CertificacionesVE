@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -45,6 +45,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
   const [amountUsd, setAmountUsd] = useState('');
   const [method, setMethod] = useState<PaymentMethod>('Transferencia Bancaria');
   const [reference, setReference] = useState('');
+  const [payError, setPayError] = useState<string | null>(null);
 
   const summary = useMemo(() => {
     let agreed = 0;
@@ -82,16 +83,24 @@ export const FeesView: React.FC<FeesViewProps> = ({
     const today = new Date().toISOString().slice(0, 10);
     const rate = findRateForDate(rates, today).usdToVes;
     const amt = Number(amountUsd);
-    if (!amt || amt <= 0) return;
-    await onAddPayment(payingCert.id, {
-      date: today,
-      amountUsd: amt,
-      amountVes: round2(amt * rate),
-      rateUsed: rate,
-      method,
-      reference: reference || 'S/N',
-    });
-    setPayingCert(null);
+    if (!amt || amt <= 0) {
+      setPayError('El monto del abono debe ser mayor a cero.');
+      return;
+    }
+    setPayError(null);
+    try {
+      await onAddPayment(payingCert.id, {
+        date: today,
+        amountUsd: amt,
+        amountVes: round2(amt * rate),
+        rateUsed: rate,
+        method,
+        reference: reference || 'S/N',
+      });
+      setPayingCert(null);
+    } catch (err: unknown) {
+      setPayError(err instanceof Error ? err.message : 'No se pudo registrar el pago.');
+    }
   };
 
   return (
@@ -141,6 +150,11 @@ export const FeesView: React.FC<FeesViewProps> = ({
               Cancelar
             </button>
           </div>
+          {payError && (
+            <p className="text-xs text-[var(--status-err)] border-l-2 border-[var(--status-err)] pl-2">
+              {payError}
+            </p>
+          )}
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Monto USD</label>
@@ -307,9 +321,8 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
     error?: string;
   }>({ searched: false, valid: false });
 
-  const handleVerify = async (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    const q = query.trim();
+  const runVerify = async (rawQuery: string) => {
+    const q = rawQuery.trim();
     if (!q) return;
     try {
       const resp = await fetch(`/api/verify/${encodeURIComponent(q)}`);
@@ -333,6 +346,29 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
       });
     }
   };
+
+  const handleVerify = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    await runVerify(query);
+  };
+
+  // Los códigos QR de los PDF apuntan a /?verificar=CODIGO: la consulta debe
+  // ejecutarse al abrir la pantalla, no solo al pulsar "Verificar".
+  useEffect(() => {
+    const incoming = initialQuery.trim();
+    if (!incoming) return;
+    setQuery(incoming);
+    void runVerify(incoming);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialQuery]);
+
+  const verifiedRecord = useMemo(
+    () =>
+      result.certification
+        ? certifications.find((c) => c.id === result.certification!.id) || null
+        : null,
+    [certifications, result.certification]
+  );
 
   const issuedList = useMemo(
     () => certifications.filter((c) => c.status === 'emitida' || c.status === 'anulada'),
@@ -433,17 +469,13 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
                   </div>
                 )}
 
-                {settings && onLogReprint && onOpenCertification && (
+                {settings && onLogReprint && onOpenCertification && verifiedRecord && (
                   <div className="flex items-center gap-3 pt-2">
                     <button
                       type="button"
                       onClick={async () => {
-                        await generateCertificationPdf(
-                          result.certification!,
-                          result.client!,
-                          settings
-                        );
-                        await onLogReprint(result.certification!.id);
+                        await generateCertificationPdf(verifiedRecord, result.client!, settings);
+                        await onLogReprint(verifiedRecord.id);
                       }}
                       className="ui-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium cursor-pointer"
                     >
@@ -452,7 +484,7 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
                     </button>
                     <button
                       type="button"
-                      onClick={() => onOpenCertification(result.certification!)}
+                      onClick={() => onOpenCertification(verifiedRecord)}
                       className="text-xs font-medium text-[var(--accent-link)] hover:underline cursor-pointer"
                     >
                       Ver Expediente Completo

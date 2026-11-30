@@ -515,8 +515,10 @@ export default function App() {
   const handleDeleteRate = async (id: string) => {
     const resp = await authFetch(`/api/rates/${id}`, { method: 'DELETE' });
     const data = await resp.json();
-    if (!resp.ok) return;
-    setDb((prev) => (prev ? { ...prev, rates: data.rates } : prev));
+    if (!resp.ok) throw new Error(data.error || 'No se pudo eliminar la tasa.');
+    setDb((prev) =>
+      prev ? { ...prev, rates: data.rates, auditLogs: data.auditLogs || prev.auditLogs } : prev
+    );
   };
 
   const handleSaveTemplate = async (tpl: CertificationTemplate) => {
@@ -547,7 +549,15 @@ export default function App() {
     });
     const data = await resp.json();
     if (!resp.ok) throw new Error(data.error || 'Error creando plantilla.');
-    setDb((prev) => (prev ? { ...prev, templates: [...prev.templates, data.template] } : prev));
+    setDb((prev) =>
+      prev
+        ? {
+            ...prev,
+            templates: [...prev.templates, data.template],
+            auditLogs: data.auditLogs || prev.auditLogs,
+          }
+        : prev
+    );
   };
 
   const handleSaveSettings = async (nextSettings: FirmSettings) => {
