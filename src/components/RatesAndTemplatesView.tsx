@@ -239,8 +239,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
             {rates.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-8 px-4 text-center text-[var(--text-muted)]">
-                  Aún no hay tasas registradas. Pulse «Actualizar desde BCV» o registre una tasa
-                  manualmente.
+                  Aún no hay tasas registradas. Introduzca manualmente una tasa y su fecha para poder calcular y emitir.
                 </td>
               </tr>
             )}
