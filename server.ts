@@ -409,6 +409,10 @@ function appendAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry[] 
 
 
 async function startServer() {
+  const integrity = store.integrityCheck();
+  if (integrity.length !== 1 || integrity[0] !== 'ok') {
+    throw new Error(`SQLite local no superó la comprobación de integridad: ${integrity.join('; ')}`);
+  }
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
