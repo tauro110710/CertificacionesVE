@@ -80,6 +80,7 @@ export class SqliteStore {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     this.db = new DatabaseSync(this.filePath);
     this.db.exec('PRAGMA journal_mode = WAL;');
+    this.db.exec('PRAGMA synchronous = FULL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.db.exec('PRAGMA busy_timeout = 5000;');
     this.createSchema();
