@@ -1306,7 +1306,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
 
                     <div className="pt-3 border-t border-[var(--border-hairline)]">
                       <p className="text-xs text-[var(--text-muted)]">
-                        Redacción asistida en nube desactivada por privacidad. Los datos de clientes y expedientes no se transmiten a servicios externos. Utilice la plantilla profesional local y edite el documento directamente.
+                        La redacción en nube fue retirada. Compile una plantilla local y edite el documento directamente; los datos de clientes y expedientes no se transmiten a servicios externos.
                       </p>
                     </div>
                   </div>
