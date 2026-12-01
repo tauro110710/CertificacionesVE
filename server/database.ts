@@ -677,13 +677,8 @@ export class SqliteStore {
       .prepare('SELECT COALESCE(MIN(sort_order), 0) AS min FROM audit_logs')
       .get() as Row;
     this.insertAudit(full, Number(min.min) - 1);
-    this.db
-      .prepare(
-        `DELETE FROM audit_logs WHERE id NOT IN (
-           SELECT id FROM audit_logs ORDER BY sort_order ASC, rowid ASC LIMIT ${AUDIT_LIMIT}
-         )`
-      )
-      .run();
+    // La bitácora es histórica: no se eliminan entradas antiguas. El límite
+    // de lectura solo reduce la carga del panel, nunca la persistencia.
     return full;
   }
 
