@@ -26,11 +26,8 @@ export function findRateForDate(rates: ExchangeRate[], targetDate: string): Exch
   const prior = sorted.find((r) => r.date <= targetDate);
   if (prior) return prior;
 
-  // Fallback a la tasa más antigua disponible
-  if (sorted.length > 0) return sorted[sorted.length - 1];
-
-  // Sin tasas registradas no se inventa un valor de cambio: la aplicación debe
-  // mostrar 0 y pedir al contador que sincronice o registre la tasa BCV.
+  // No extrapolar tasas futuras a fechas anteriores al primer registro.
+  // Si no hay tasa aplicable, devolver 0 para requerir una tasa histórica válida.
   return {
     id: 'sin-tasa',
     date: targetDate,
