@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main]
+    branches: [main, feature/professional-services-catalog]
   pull_request:
     branches: [main]
   workflow_dispatch:
