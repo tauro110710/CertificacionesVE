@@ -78,10 +78,11 @@ export async function generateCertificationPdf(
   let y = 16;
 
   const docNumber = cert.certificateNumber || cert.draftCode;
-  const verifyUrl = `${window.location.origin}/?verificar=${encodeURIComponent(cert.verificationCode)}`;
+  // El QR debe ser portable y verificable dentro de la instalación local: no incluye URLs.
+  const verifyPayload = cert.verificationCode;
 
   const [qrDataUrl, watermarkTilePng, headerEmblemPng] = await Promise.all([
-    QRCode.toDataURL(verifyUrl, {
+    QRCode.toDataURL(verifyPayload, {
       width: 180,
       margin: 1,
       color: { dark: '#0f2942', light: '#ffffff' },
