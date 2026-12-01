@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardList,
+  BriefcaseBusiness,
   Clock,
   DollarSign,
   Download,
@@ -47,6 +48,7 @@ import { RatesView, TemplatesView } from './components/RatesAndTemplatesView';
 import { AuditLogView, FeesView, VerifyView } from './components/FeesAndAuditView';
 import { FirmSettingsView } from './components/FirmSettingsView';
 import { LoginView } from './components/LoginView';
+import { ProfessionalServicesView } from './components/ProfessionalServicesView';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -63,10 +65,12 @@ type NavSection =
   | 'plantillas'
   | 'verificar'
   | 'auditoria'
-  | 'configuracion';
+  | 'configuracion'
+  | 'servicios';
 
 const NAV_ITEMS: { id: NavSection; label: string; Icon: React.FC<{ className?: string }> }[] = [
   { id: 'resumen', label: 'Resumen', Icon: LayoutDashboard },
+  { id: 'servicios', label: 'Servicios Profesionales', Icon: BriefcaseBusiness },
   { id: 'certificaciones', label: 'Certificaciones', Icon: FileText },
   { id: 'clientes', label: 'Clientes y Expedientes', Icon: Users },
   { id: 'tasas', label: 'Tasas BCV', Icon: RefreshCw },
@@ -1512,6 +1516,9 @@ export default function App() {
 
           {/* AUDITORÍA */}
           {activeNav === 'auditoria' && <AuditLogView logs={db.auditLogs} />}
+
+          {/* CATÁLOGO DE SERVICIOS PROFESIONALES */}
+          {activeNav === 'servicios' && <ProfessionalServicesView />}
 
           {/* CONFIGURACIÓN */}
           {activeNav === 'configuracion' && (
