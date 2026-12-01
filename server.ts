@@ -874,8 +874,9 @@ async function startServer() {
     const paymentDate = isValidIsoDate(payload.date)
       ? payload.date!
       : new Date().toISOString().slice(0, 10);
-    const rateUsed = store.listRates().find((r) => r.date === paymentDate)?.usdToVes
-      ?? store.listRates().filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date)[0]?.usdToVes
+    const paymentRates = store.listRates();
+    const rateUsed = paymentRates.find((r) => r.date === paymentDate)?.usdToVes
+      ?? paymentRates.filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date))[0]?.usdToVes
       ?? cert.appliedSummaryRate
       ?? 0;
     if (!(rateUsed > 0)) {
