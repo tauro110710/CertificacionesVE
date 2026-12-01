@@ -101,7 +101,7 @@ export function recalculateIncomeItems(
       rateToUse = item.appliedRate > 0 ? item.appliedRate : findRateForDate(rates, item.date).usdToVes;
     }
 
-    const safeRate = rateToUse > 0 ? rateToUse : 1;
+    const safeRate = Number.isFinite(rateToUse) && rateToUse > 0 ? rateToUse : 0;
     const orig = Number(item.originalAmount) || 0;
     const ded = Number(item.deductionAmount) || 0;
 
@@ -117,9 +117,9 @@ export function recalculateIncomeItems(
       dedVes = round2(ded * safeRate);
     } else {
       vesEq = round2(orig);
-      usdEq = round2(orig / safeRate);
+      usdEq = safeRate > 0 ? round2(orig / safeRate) : 0;
       dedVes = round2(ded);
-      dedUsd = round2(ded / safeRate);
+      dedUsd = safeRate > 0 ? round2(ded / safeRate) : 0;
     }
 
     return {
