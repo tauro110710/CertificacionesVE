@@ -310,7 +310,7 @@ function normalizeCertification(
     Math.floor(finiteOr(merged.monthsCount, existing?.monthsCount ?? 1))
   );
   merged.appliedSummaryRate =
-    Math.max(0, finiteOr(merged.appliedSummaryRate, existing?.appliedSummaryRate ?? 0)) || 1;
+    Math.max(0, finiteOr(merged.appliedSummaryRate, existing?.appliedSummaryRate ?? 0));
   merged.totalGrossUsd = Math.max(0, finiteOr(merged.totalGrossUsd, existing?.totalGrossUsd ?? 0));
   merged.totalGrossVes = Math.max(0, finiteOr(merged.totalGrossVes, existing?.totalGrossVes ?? 0));
   merged.totalDeductionsUsd = Math.max(
@@ -874,15 +874,26 @@ async function startServer() {
     const paymentDate = isValidIsoDate(payload.date)
       ? payload.date!
       : new Date().toISOString().slice(0, 10);
-    const rateUsed = Number(payload.rateUsed || cert.appliedSummaryRate || 1);
+    const rateUsed = store.listRates().find((r) => r.date === paymentDate)?.usdToVes
+      ?? store.listRates().filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date))[0]?.usdToVes
+      ?? 0;
+    if (!(rateUsed > 0)) {
+      return res.status(400).json({ error: 'No existe una tasa BCV válida para la fecha del pago. Registre o sincronice la tasa antes de continuar.' });
+    }
+    const outstandingUsd = Math.max(0, cert.fee.agreedAmountUsd - cert.fee.payments.reduce((sum, p) => sum + p.amountUsd, 0));
+    if (amountUsd > outstandingUsd + 0.01) {
+      return res.status(400).json({ error: `El abono supera el saldo pendiente (${outstandingUsd.toFixed(2)} USD).` });
+    }
+    const validPaymentMethods: PaymentMethod[] = ['Transferencia Bancaria','Pago Móvil','Zelle','Efectivo USD','Efectivo VES','Otro'];
+    const paymentMethod = validPaymentMethods.includes(payload.method as PaymentMethod) ? payload.method as PaymentMethod : 'Otro';
 
     const payment: FeePayment = {
       id: `pay-${crypto.randomUUID().slice(0, 8)}`,
       date: paymentDate,
       amountUsd,
-      amountVes: Number(payload.amountVes || amountUsd * rateUsed),
-      rateUsed: rateUsed > 0 ? rateUsed : 1,
-      method: payload.method || 'Transferencia Bancaria',
+      amountVes: Number((amountUsd * rateUsed).toFixed(2)),
+      rateUsed,
+      method: paymentMethod,
       reference: String(payload.reference || 'S/N'),
       notes: String(payload.notes || ''),
     };
