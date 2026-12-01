@@ -134,6 +134,9 @@ test('protege los endpoints privados y exige configuración inicial válida', as
 
   const tokenInvalido = await api('/api/bootstrap', { token: 'no-es-un-token' });
   assert.equal(tokenInvalido.status, 401);
+
+  const backupSinSesion = await api('/api/database/backup');
+  assert.equal(backupSinSesion.status, 401);
 });
 
 let token = '';
