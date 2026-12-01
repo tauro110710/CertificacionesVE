@@ -87,11 +87,8 @@ test.before(async () => {
       NODE_ENV: 'production',
       ADMIN_PASSCODE: '',
       ADMIN_USERNAME: '',
-      GEMINI_API_KEY: '',
       // Sin respaldo legado: la base de la prueba parte de la semilla del código.
       SQLITE_LEGACY_JSON_PATH: path.join(workDir, 'sin-legado.json'),
-      // Las pruebas no dependen de internet: la sincronización BCV se desactiva.
-      BCV_SYNC_DISABLED: 'true',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
