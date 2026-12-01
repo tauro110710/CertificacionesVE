@@ -2,9 +2,7 @@ import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import crypto from 'crypto';
-import { GoogleGenAI, Type } from '@google/genai';
 import { derivePaymentStatus, getStore } from './server/database';
-import { syncBcvRate } from './server/bcv';
 import {
   AuditEntry,
   AuthUser,
@@ -407,27 +405,6 @@ function appendAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry[] 
   return store.listAudit();
 }
 
-/**
- * Actualiza la tasa oficial desde la API pública del BCV. Si no hay internet o
- * la API no responde, se conservan las tasas registradas y la aplicación sigue
- * funcionando sin interrumpir al usuario.
- */
-async function syncRatesFromBcv(force: boolean) {
-  const result = await syncBcvRate(store, { force });
-  if (result.ok && result.updated && result.rate) {
-    appendAudit({
-      action: 'Tasa BCV Actualizada',
-      entityType: 'tasa',
-      entityId: result.rate.id,
-      entityLabel: `${result.rate.date} · Bs. ${result.rate.usdToVes.toFixed(4)}`,
-      actor: store.getSettings().accountantName || 'Sistema',
-      details: `Tasa oficial obtenida automáticamente de la API pública del BCV: Bs. ${result.rate.usdToVes.toFixed(4)} / USD.`,
-    });
-  } else if (!result.ok) {
-    console.warn('[bcv] No se pudo actualizar la tasa automáticamente:', result.error);
-  }
-  return result;
-}
 
 async function startServer() {
   const app = express();
@@ -557,12 +534,7 @@ async function startServer() {
 
   // ----------------------------------------------------------- bootstrap
 
-  app.get('/api/bootstrap', requireAuth, async (_req, res) => {
-    // Intento silencioso y como máximo cada 30 minutos: la tasa vigente queda
-    // al día sin que el contador tenga que registrarla manualmente.
-    await syncRatesFromBcv(false);
-    res.json(store.loadForClient());
-  });
+
 
   // ------------------------------------------------------------- clients
 
@@ -1050,19 +1022,6 @@ async function startServer() {
     res.json({ rates: store.listRates(), auditLogs });
   });
 
-  // Actualización manual: consulta la API pública del BCV en el momento.
-  app.post('/api/rates/sync', requireAuth, async (_req, res) => {
-    const result = await syncRatesFromBcv(true);
-    if (!result.ok) {
-      return res.status(503).json({
-        error:
-          'No se pudo consultar la tasa oficial del BCV. Verifique la conexión a internet o registre la tasa manualmente.',
-        detail: result.error,
-        rates: store.listRates(),
-      });
-    }
-    res.json({ ok: true, updated: result.updated, rate: result.rate, rates: store.listRates() });
-  });
 
   app.delete('/api/rates/:id', requireAuth, (req, res) => {
     const rate = store.getRate(req.params.id);
@@ -1202,123 +1161,6 @@ async function startServer() {
     });
   });
 
-  // ------------------------------------------- redacción asistida (Gemini)
-
-  app.post('/api/ai/draft', requireAuth, async (req, res) => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      return res.status(503).json({
-        error:
-          'No hay una clave GEMINI_API_KEY configurada en el entorno del servidor. Puede utilizar el compilador de plantilla normativa o configurar la clave en Ajustes > Secrets.',
-      });
-    }
-
-    const { certification, client, settings, tone = 'Formal Bancario', extraInstructions = '' } =
-      req.body as {
-        certification: Certification;
-        client: Client;
-        settings: FirmSettings;
-        tone?: string;
-        extraInstructions?: string;
-      };
-
-    if (!certification || !client) {
-      return res.status(400).json({ error: 'Faltan datos de la certificación o del cliente.' });
-    }
-
-    try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      });
-
-      const docsList =
-        certification.supportingDocuments
-          .map(
-            (d) =>
-              `- ${d.docType} (Ref: ${d.referenceNumber || 'S/N'}, Fecha: ${d.issueDate}, Emisor: ${d.issuer}, Monto: ${d.currency} ${d.amount})`
-          )
-          .join('\n') || '- Documentación financiera suministrada por el cliente';
-
-      const prompt = `Eres un Contador Público Colegiado experto en redacción técnica contable (normativa NIEA 4410 / NIER).
-Redacta el cuerpo principal y la cláusula de cierre de una ${CERTIFICATION_TYPE_LABELS[certification.type]} con tono "${tone}".
-
-DATOS DEL CONTADOR Y FIRMA:
-- Contador: ${settings.accountantName}
-- Colegiatura: ${settings.cpcNumber} / ${settings.inpreNumber}
-- Firma: ${settings.firmName}
-- Ciudad: ${certification.city || settings.city}
-
-DATOS DEL CLIENTE:
-- Tipo de persona: ${client.personType === 'juridica' ? 'Persona Jurídica' : 'Persona Natural'}
-- Nombre / Razón Social: ${client.name}
-- Cédula / RIF: ${client.taxId}
-${client.legalRepresentative ? `- Representante Legal: ${client.legalRepresentative} (${client.legalRepId || ''})` : ''}
-- Actividad económica: ${client.activity}
-- Domicilio: ${client.address}
-
-DATOS FINANCIEROS CERTIFICADOS:
-- Destinatario: ${certification.recipient || 'A quien pueda interesar'}
-- Período certificado: del ${certification.periodStart} al ${certification.periodEnd} (${certification.monthsCount} meses)
-- Regla de conversión monetaria aplicada: ${CONVERSION_RULE_LABELS[certification.conversionRule]}
-- Tasa BCV de referencia: Bs. ${certification.appliedSummaryRate.toFixed(4)} / USD
-- Ingreso bruto total: USD ${certification.totalGrossUsd.toFixed(2)} / Bs. ${certification.totalGrossVes.toFixed(2)}
-- Deducciones / Costos: USD ${certification.totalDeductionsUsd.toFixed(2)} / Bs. ${certification.totalDeductionsVes.toFixed(2)}
-- Ingreso neto certificado: USD ${certification.totalNetUsd.toFixed(2)} / Bs. ${certification.totalNetVes.toFixed(2)}
-- Promedio mensual neto: USD ${certification.monthlyAverageUsd.toFixed(2)} / Bs. ${certification.monthlyAverageVes.toFixed(2)}
-- Fecha de emisión: ${certification.issuanceDate}
-
-DOCUMENTOS PROBATORIOS VERIFICADOS:
-${docsList}
-
-${extraInstructions ? `INSTRUCCIONES ADICIONALES DEL CONTADOR:\n${extraInstructions}` : ''}
-
-Reglas estrictas:
-1. Redacta en español jurídico-contable formal, preciso y claro, en 2 o 3 párrafos fluidos para el cuerpo principal (sin markdown, sin asteriscos ni viñetas).
-2. Incluye las cifras exactas tanto en dólares estadounidenses (USD) como su equivalente en Bolívares (Bs.), mencionando la tasa BCV aplicable y los documentos probatorios verificados.
-3. No inventes cifras ni documentos que no estén arriba.
-4. Genera también una cláusula de cierre breve y formal indicando el destinatario, ciudad y fecha de expedición.`;
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              draftBodyText: {
-                type: Type.STRING,
-                description: 'Cuerpo principal de la certificación en 2-3 párrafos sin markdown.',
-              },
-              closingClause: {
-                type: Type.STRING,
-                description: 'Cláusula de cierre formal.',
-              },
-            },
-            required: ['draftBodyText', 'closingClause'],
-          },
-        },
-      });
-
-      const text = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(text) as { draftBodyText?: string; closingClause?: string };
-      if (!parsed.draftBodyText) {
-        return res.status(502).json({ error: 'La respuesta del modelo no incluyó texto redactado.' });
-      }
-      res.json({
-        draftBodyText: parsed.draftBodyText,
-        closingClause: parsed.closingClause || certification.closingClause,
-      });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Error desconocido al invocar Gemini API.';
-      res.status(500).json({ error: `No se pudo generar la redacción asistida: ${message}` });
-    }
-  });
 
   // Cualquier ruta /api desconocida responde JSON y no el index.html del SPA.
   app.use('/api', (_req, res) => {
