@@ -102,6 +102,20 @@ export class SqliteStore {
     this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
   }
 
+  /** Exporta una copia consistente mediante SQLite, no copiando archivos WAL a mano. */
+  backupTo(destinationPath: string): void {
+    const destination = path.resolve(destinationPath);
+    if (destination === this.filePath) {
+      throw new Error('El respaldo no puede sobrescribir la base de datos activa.');
+    }
+    if (fs.existsSync(destination)) {
+      throw new Error('El archivo de respaldo ya existe; use otro nombre.');
+    }
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    const escapedPath = destination.replace(/'/g, "''");
+    this.db.exec(`VACUUM INTO '${escapedPath}'`);
+  }
+
   private createSchema(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS app_meta (
