@@ -91,7 +91,13 @@ function createWindow(port) {
     return { action: 'deny' };
   });
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (url.startsWith(localOrigin)) return;
+    let isLocalAppOrigin = false;
+    try {
+      isLocalAppOrigin = new URL(url).origin === localOrigin;
+    } catch {
+      isLocalAppOrigin = false;
+    }
+    if (isLocalAppOrigin) return;
     event.preventDefault();
     if (/^https:\/\//i.test(url)) shell.openExternal(url);
   });
