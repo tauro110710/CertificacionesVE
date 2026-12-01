@@ -2,7 +2,6 @@ import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import crypto from 'crypto';
-import { createServer as createViteServer } from 'vite';
 import { GoogleGenAI, Type } from '@google/genai';
 import { derivePaymentStatus, getStore } from './server/database';
 import {
@@ -1211,13 +1210,18 @@ Reglas estrictas:
   // ----------------------------------------------------- Vite / estáticos
 
   if (process.env.NODE_ENV !== 'production') {
+    // Importación dinámica: en la versión de escritorio (producción) Vite no se
+    // carga ni se necesita dentro del instalador.
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distDir = path.resolve(process.cwd(), 'dist');
+    // APP_DIST_DIR lo define el proceso de Electron, donde el directorio de
+    // trabajo no es el de la aplicación.
+    const distDir = path.resolve(process.env.APP_DIST_DIR || path.join(process.cwd(), 'dist'));
     app.use(express.static(distDir));
     app.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));

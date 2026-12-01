@@ -1,6 +1,7 @@
 node_modules/
 build/
 dist/
+release/
 coverage/
 .DS_Store
 *.log
@@ -11,6 +12,10 @@ coverage/
 test-output.txt
 
 # Base de datos local (datos del despacho, no se versiona)
+data/*.sqlite3
+data/*.sqlite3-shm
+data/*.sqlite3-wal
+data/*.sqlite3-journal
 data/*.db
 data/*.db-shm
 data/*.db-wal

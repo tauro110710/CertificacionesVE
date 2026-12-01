@@ -18,19 +18,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
       # node:sqlite solo está disponible desde Node 22; la app se usa con Node 24.
       - name: Setup Node 24
         uses: actions/setup-node@v4
         with:
           node-version: '24'
+          cache: npm
 
       - name: Instalar dependencias
-        run: bun install --frozen-lockfile
+        run: npm ci
 
       # Cubre: unitarios de server/database.ts, migración JSON→SQLite idempotente
       # en directorio temporal y smoke test del API con su propia base SQLite.
@@ -53,26 +49,27 @@ jobs:
           retention-days: 14
 
   build:
-    name: Typecheck, build y artefacto
+    name: Typecheck, build y artefacto web
     runs-on: ubuntu-latest
     needs: test
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
         with:
-          bun-version: latest
+          node-version: '24'
+          cache: npm
 
       - name: Instalar dependencias
-        run: bun install --frozen-lockfile
+        run: npm ci
 
       - name: Verificar tipos
-        run: bunx tsc --noEmit
+        run: npx tsc --noEmit
 
       - name: Compilar
-        run: bun run build
+        run: npm run build
 
       - name: Anexar salida de pruebas al artefacto
         uses: actions/download-artifact@v4
@@ -85,5 +82,40 @@ jobs:
         with:
           name: certificaciones-ve-dist
           path: dist
+          if-no-files-found: error
+          retention-days: 14
+
+  instalador:
+    name: Instalador Windows (.exe)
+    runs-on: windows-latest
+    needs: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+
+      # 1) Interfaz web compilada (dist) y 2) backend Express y SQLite
+      # empaquetados como build/server.cjs para que viajen dentro del instalador.
+      - name: Compilar interfaz y backend
+        run: npm run build && npm run build:server
+
+      - name: Generar instalador NSIS
+        run: npx electron-builder --win nsis --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+
+      - name: Subir instalador
+        uses: actions/upload-artifact@v4
+        with:
+          name: certificaciones-ve-instalador-windows
+          path: release/*.exe
           if-no-files-found: error
           retention-days: 14
