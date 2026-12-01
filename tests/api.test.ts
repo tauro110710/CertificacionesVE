@@ -222,6 +222,22 @@ test('crea borradores con consecutivo y código de verificación únicos', async
     totalNetUsd: 1200,
     totalNetVes: 48000,
     appliedSummaryRate: 40,
+    conversionRule: 'manual',
+    incomeItems: [{
+      id: 'line-1',
+      periodLabel: 'Noviembre 2026',
+      date: '2026-11-20',
+      concept: 'Ingresos de prueba',
+      originalCurrency: 'USD',
+      originalAmount: 1200,
+      appliedRate: 40,
+      rateDate: '2026-11-20',
+      usdEquivalent: 1200,
+      vesEquivalent: 48000,
+      deductionAmount: 0,
+      deductionUsd: 0,
+      deductionVes: 0,
+    }],
     draftBodyText: 'Cuerpo de prueba de la certificación.',
     fee: { agreedAmountUsd: 100, agreedAmountVes: 4000, billingCurrency: 'USD' },
   };
@@ -234,6 +250,9 @@ test('crea borradores con consecutivo y código de verificación únicos', async
   assert.equal(primero.json.certification.certificateNumber, null);
   certId = primero.json.certification.id;
   firstDraftCode = primero.json.certification.draftCode;
+  // Server-side recomputation ignores totals supplied in the payload.
+  assert.equal(primero.json.certification.totalNetUsd, 1200);
+  assert.equal(primero.json.certification.totalNetVes, 48000);
 
   const segundo = await api('/api/certifications', { method: 'POST', token, body: base });
   assert.equal(segundo.status, 201);
