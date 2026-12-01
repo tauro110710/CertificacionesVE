@@ -2,6 +2,8 @@ import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import crypto from 'crypto';
+import fs from 'fs';
+import os from 'os';
 import { derivePaymentStatus, getStore } from './server/database';
 import {
   AuditEntry,
@@ -538,6 +540,27 @@ async function startServer() {
   app.get('/api/bootstrap', requireAuth, (_req, res) => {
     res.json(store.loadForClient());
   });
+  
+  // Descarga una copia SQLite consistente en el mismo equipo, sin enviar datos a la nube.
+  app.get('/api/database/backup', requireAuth, (_req, res) => {
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const downloadName = `CertificacionesVE-respaldo-${dateTag}.sqlite3`;
+    const tempPath = path.join(os.tmpdir(), `certve-backup-${crypto.randomUUID()}.sqlite3`);
+    try {
+      store.backupTo(tempPath);
+      res.download(tempPath, downloadName, (err) => {
+        try { fs.rmSync(tempPath, { force: true }); } catch {}
+        if (err && !res.headersSent) {
+          res.status(500).json({ error: 'No se pudo entregar el respaldo SQLite.' });
+        }
+      });
+    } catch (err) {
+      try { fs.rmSync(tempPath, { force: true }); } catch {}
+      console.error('[backup] Error creando respaldo local:', err);
+      res.status(500).json({ error: 'No se pudo generar el respaldo de la base de datos.' });
+    }
+  });
+
 
 
 
