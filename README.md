@@ -15,7 +15,7 @@
 
 En Windows, el archivo de base de datos está en la carpeta de datos del usuario de Electron:
 
-`<Electron userData>\\data\\SQLite.sqlite3`
+`<Electron userData>/data/SQLite.sqlite3`
 
 La carpeta `userData` se ubica bajo el perfil local de Windows (AppData/Roaming) y su nombre depende del nombre de la aplicación.
 
