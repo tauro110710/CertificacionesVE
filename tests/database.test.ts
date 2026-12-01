@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
 import { makeCertification, makeClient, makeTempDir, removeTempDir } from './helpers.ts';
 
 /**
@@ -22,6 +24,30 @@ function newStore(): { store: InstanceType<typeof SqliteStore>; dir: string } {
   const store = new SqliteStore(path.join(dir, 'test.db'));
   return { store, dir };
 }
+
+test('backupTo genera copia SQLite consistente e independiente', () => {
+  const { store, dir } = newStore();
+  const backupPath = path.join(dir, 'respaldo.sqlite3');
+  try {
+    const cliente = makeClient({ name: 'Cliente respaldado' });
+    store.insertClient(cliente);
+    store.backupTo(backupPath);
+    assert.equal(fs.existsSync(backupPath), true);
+    const backupDb = new DatabaseSync(backupPath);
+    try {
+      const result = backupDb.prepare('PRAGMA integrity_check').all() as { integrity_check: string }[];
+      assert.deepEqual(result.map((row) => row.integrity_check), ['ok']);
+      const row = backupDb.prepare('SELECT name FROM clients WHERE id = ?').get(cliente.id) as { name: string };
+      assert.equal(row.name, 'Cliente respaldado');
+    } finally {
+      backupDb.close();
+    }
+    assert.throws(() => store.backupTo(backupPath), /ya existe/);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
 
 test('integrityCheck confirma integridad SQLite y checkpoint WAL no falla', () => {
   const { store, dir } = newStore();
