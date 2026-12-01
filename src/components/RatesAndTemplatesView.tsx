@@ -74,7 +74,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
           <p className="ui-eyebrow">Tasas oficiales</p>
           <h2 className="ui-title mt-1 text-lg font-semibold">Tasas de Cambio BCV y Reglas de Conversión</h2>
           <p className="text-xs text-[var(--text-muted)] max-w-2xl">
-
+            Operación offline. Registre las tasas manualmente en SQLite, indicando fecha y fuente para mantener trazabilidad.
           </p>
         </div>
 
