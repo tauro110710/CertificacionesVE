@@ -1,5 +1,4 @@
-import React, { useMemo, useState } from 'react';
-import { ArrowRightLeft, Plus, RefreshCw, Save, Trash2 } from 'lucide-react';
+
 import {
   CertificationTemplate,
   CertificationType,
@@ -13,18 +12,12 @@ interface RatesViewProps {
   rates: ExchangeRate[];
   onSaveRate: (rate: Partial<ExchangeRate>) => Promise<void>;
   onDeleteRate: (id: string) => Promise<void>;
-  onSyncBcv: () => Promise<void>;
-  bcvSyncing: boolean;
-  bcvNotice: string | null;
 }
 
 export const RatesView: React.FC<RatesViewProps> = ({
   rates,
   onSaveRate,
   onDeleteRate,
-  onSyncBcv,
-  bcvSyncing,
-  bcvNotice,
 }) => {
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [usdToVes, setUsdToVes] = useState('');
@@ -81,27 +74,11 @@ export const RatesView: React.FC<RatesViewProps> = ({
           <p className="ui-eyebrow">Tasas oficiales</p>
           <h2 className="ui-title mt-1 text-lg font-semibold">Tasas de Cambio BCV y Reglas de Conversión</h2>
           <p className="text-xs text-[var(--text-muted)] max-w-2xl">
-            La tasa oficial se actualiza sola desde la API pública del BCV al iniciar sesión y
-            cada 30 minutos. También puede editarla o registrarla manualmente para fechas
-            anteriores.
+
           </p>
         </div>
-        <button
-          type="button"
-          onClick={() => void onSyncBcv()}
-          disabled={bcvSyncing}
-          className="ui-btn-primary inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold disabled:opacity-60 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${bcvSyncing ? 'animate-spin' : ''}`} />
-          <span>{bcvSyncing ? 'Consultando BCV…' : 'Actualizar desde BCV'}</span>
-        </button>
-      </div>
 
-      {bcvNotice && (
-        <p className="text-[11px] text-[var(--brand-gold-ink)] border-l-2 border-[var(--brand-gold)] pl-2">
-          {bcvNotice}
-        </p>
-      )}
+      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Calculadora rápida */}
