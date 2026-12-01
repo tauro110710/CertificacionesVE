@@ -14,6 +14,7 @@ import {
   ConversionRule,
   ExchangeRate,
   FeePayment,
+  PaymentMethod,
   FirmSettings,
   CERTIFICATION_TYPE_LABELS,
   CONVERSION_RULE_LABELS,
