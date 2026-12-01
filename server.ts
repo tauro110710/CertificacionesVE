@@ -875,7 +875,8 @@ async function startServer() {
       ? payload.date!
       : new Date().toISOString().slice(0, 10);
     const rateUsed = store.listRates().find((r) => r.date === paymentDate)?.usdToVes
-      ?? store.listRates().filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date))[0]?.usdToVes
+      ?? store.listRates().filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date)[0]?.usdToVes
+      ?? cert.appliedSummaryRate
       ?? 0;
     if (!(rateUsed > 0)) {
       return res.status(400).json({ error: 'No existe una tasa BCV válida para la fecha del pago. Registre o sincronice la tasa antes de continuar.' });
