@@ -1243,7 +1243,7 @@ async function startServer() {
   app.listen(PORT, '127.0.0.1', () => {
     console.log(`CERTIFICACIONES VE desktop-local server running on http://127.0.0.1:${PORT}`);
     console.log(`[db] SQLite local: ${store.filePath}`);
-    // El arranque no requiere Internet. La sincronización BCV es opcional y manual.
+    // El arranque y toda la operación son locales y no realizan conexiones externas.
   });
 }
 
