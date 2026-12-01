@@ -1353,11 +1353,10 @@ Reglas estrictas:
     res.status(500).json({ error: 'Error interno del servidor.' });
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CERTIFICACIONES VE server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, '127.0.0.1', () => {
+    console.log(`CERTIFICACIONES VE desktop-local server running on http://127.0.0.1:${PORT}`);
     console.log(`[db] SQLite local: ${store.filePath}`);
-    // Primer intento al arrancar: deja la tasa vigente lista sin bloquear.
-    void syncRatesFromBcv(false);
+    // El arranque no requiere Internet. La sincronización BCV es opcional y manual.
   });
 }
 
