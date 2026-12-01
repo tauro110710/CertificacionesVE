@@ -324,6 +324,14 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   });
   assert.equal(abonoInvalido.status, 400);
 
+  const fechaInvalida = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { amountUsd: 10, date: '2026-99-99', method: 'Zelle' },
+  });
+  assert.equal(fechaInvalida.status, 400);
+  assert.match(String(fechaInvalida.json.error), /fecha del abono/i);
+
   const parcial = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
     token,
