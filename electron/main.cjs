@@ -83,13 +83,20 @@ function createWindow(port) {
     mainWindow = null;
   });
 
-  // Los enlaces externos se abren en el navegador del sistema.
+  const localOrigin = `http://127.0.0.1:${port}`;
+
+  // Las ventanas nuevas y las navegaciones externas no pueden sustituir la app.
   mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:/i.test(url)) shell.openExternal(url);
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
     return { action: 'deny' };
   });
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    if (url.startsWith(localOrigin)) return;
+    event.preventDefault();
+    if (/^https:\/\//i.test(url)) shell.openExternal(url);
+  });
 
-  mainWindow.loadURL(`http://127.0.0.1:${port}/`);
+  mainWindow.loadURL(`${localOrigin}/`);
 }
 
 async function bootstrap() {
