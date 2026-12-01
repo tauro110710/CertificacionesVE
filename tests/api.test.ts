@@ -349,6 +349,14 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(total.json.certification.fee.paymentStatus, 'pagado');
   assert.equal(total.json.certification.fee.payments.length, 2);
 
+  // No permitir pactar honorarios por debajo de los pagos ya asentados.
+  const reduccionInvalida = await api(`/api/certifications/${certId}/fee`, {
+    method: 'PUT',
+    token,
+    body: { agreedAmountUsd: 80 },
+  });
+  assert.equal(reduccionInvalida.status, 400);
+
   // Bajar el monto pactado debe devolver el estado a parcial.
   const ampliado = await api(`/api/certifications/${certId}/fee`, {
     method: 'PUT',
