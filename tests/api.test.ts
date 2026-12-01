@@ -317,6 +317,36 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(pactado.status, 200);
   assert.equal(pactado.json.certification.fee.paymentStatus, 'pendiente');
 
+  const vesNegativo = await api(`/api/certifications/${certId}/fee`, {
+    method: 'PUT',
+    token,
+    body: { agreedAmountVes: -500 },
+  });
+  assert.equal(vesNegativo.status, 400);
+
+  const exoneracionInvalida = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { markExempt: true },
+  });
+  assert.equal(exoneracionInvalida.status, 200);
+  assert.equal(exoneracionInvalida.json.certification.fee.paymentStatus, 'exonerado');
+
+  const noAbonoExonerado = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { amountUsd: 10 },
+  });
+  assert.equal(noAbonoExonerado.status, 409);
+
+  // Restablece honorario no exonerado para continuar comprobando el flujo de pagos.
+  const restablecido = await api(`/api/certifications/${certId}/fee`, {
+    method: 'PUT',
+    token,
+    body: { agreedAmountUsd: 100, agreedAmountVes: 4000 },
+  });
+  assert.equal(restablecido.status, 200);
+
   const abonoInvalido = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
     token,
