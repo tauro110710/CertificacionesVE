@@ -346,6 +346,17 @@ export class SqliteStore {
       .run(account.username, account.passwordHash, account.displayName, account.updatedAt);
   }
 
+  /** Atomically creates the first account; prevents concurrent setup requests from replacing credentials. */
+  createAuthAccountIfAbsent(account: AuthAccount): boolean {
+    const result = this.db
+      .prepare(
+        `INSERT OR IGNORE INTO auth_account (id, username, password_hash, display_name, updated_at)
+         VALUES (1, ?, ?, ?, ?)`
+      )
+      .run(account.username, account.passwordHash, account.displayName, account.updatedAt);
+    return Number(result.changes) === 1;
+  }
+
   // ------------------------------------------------------------- clients
 
   listClients(): Client[] {
