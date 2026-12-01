@@ -942,12 +942,6 @@ export default function App() {
                 </div>
               </section>
 
-              {bcvNotice && (
-                <p className="text-[11px] text-[var(--brand-gold-ink)] border-l-2 border-[var(--brand-gold)] pl-2">
-                  {bcvNotice}
-                </p>
-              )}
-
               {/* 4 KPI Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 <div className="ui-card border-t-2 border-t-[var(--brand-gold)] p-5">
@@ -983,15 +977,7 @@ export default function App() {
                 <div className="ui-card p-5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="ui-eyebrow">Tasa BCV Vigente</p>
-                    <button
-                      type="button"
-                      onClick={() => void handleSyncBcv()}
-                      disabled={bcvSyncing}
-                      title="Actualizar desde el BCV"
-                      className="text-slate-400 hover:text-[#8a6a24] disabled:opacity-60 cursor-pointer"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${bcvSyncing ? 'animate-spin' : ''}`} />
-                    </button>
+
                   </div>
                   <p className="ui-title font-mono-num text-2xl font-semibold mt-1.5">
                     Bs. {latestRate ? formatRate(latestRate.usdToVes) : '—'}
@@ -1434,9 +1420,6 @@ export default function App() {
               rates={db.rates}
               onSaveRate={handleSaveRate}
               onDeleteRate={handleDeleteRate}
-              onSyncBcv={handleSyncBcv}
-              bcvSyncing={bcvSyncing}
-              bcvNotice={bcvNotice}
             />
           )}
 
