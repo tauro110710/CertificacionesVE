@@ -219,9 +219,9 @@ test('crea borradores con consecutivo y código de verificación únicos', async
   const base = {
     clientId,
     issuanceDate: '2026-11-20',
-    totalNetUsd: 1200,
-    totalNetVes: 48000,
-    appliedSummaryRate: 40,
+    totalNetUsd: 999999,
+    totalNetVes: 99999999,
+    appliedSummaryRate: 9999,
     conversionRule: 'manual',
     incomeItems: [{
       id: 'line-1',
