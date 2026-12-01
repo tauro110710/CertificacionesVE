@@ -90,6 +90,18 @@ export class SqliteStore {
     this.db.close();
   }
 
+  /** Verificación nativa de integridad SQLite para diagnóstico local. */
+  integrityCheck(): string[] {
+    return (this.db.prepare('PRAGMA integrity_check').all() as Row[]).map((row) =>
+      String(row.integrity_check ?? '')
+    );
+  }
+
+  /** Consolida el WAL para que una copia/backup posterior sea más sencilla. */
+  checkpointWal(): void {
+    this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+  }
+
   private createSchema(): void {
     this.db.exec(`
       CREATE TABLE IF NOT EXISTS app_meta (
