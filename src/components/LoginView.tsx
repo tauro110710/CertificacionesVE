@@ -85,7 +85,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
       className="relative min-h-screen w-full overflow-hidden flex flex-col"
       style={{
         background:
-          'radial-gradient(120% 90% at 12% 0%, #1B4B73 0%, #123551 38%, #0C2439 68%, #071726 100%)',
+          'radial-gradient(120% 90% at 12% 0%, #6E1428 0%, #4B0D1D 38%, #2B0713 68%, #1B040C 100%)',
       }}
     >
       {/* Brillos dorados difusos */}
@@ -144,14 +144,14 @@ export const LoginView: React.FC<LoginViewProps> = ({
         {/* Tarjeta */}
         <div className="relative w-full max-w-[430px]">
           {/* Sello */}
-          <div className="relative z-20 mx-auto -mb-9 flex h-[74px] w-[74px] items-center justify-center rounded-full border border-[#D9B96A]/55 bg-[#071726] shadow-[0_0_0_5px_rgba(7,23,38,1),0_18px_40px_-12px_rgba(0,0,0,0.9)]">
+          <div className="relative z-20 mx-auto -mb-9 flex h-[74px] w-[74px] items-center justify-center rounded-full border border-[#D9B96A]/55 bg-[#2B0713] shadow-[0_0_0_5px_rgba(43,7,19,1),0_18px_40px_-12px_rgba(0,0,0,0.9)]">
             <div
               className="h-[38px] w-[33px] [&>svg]:w-full [&>svg]:h-full"
               dangerouslySetInnerHTML={{ __html: fccpvEmblemSvg }}
             />
           </div>
 
-          <div className="relative border border-[#D9B96A]/25 bg-[#0A1E30]/80 px-6 pb-8 pt-14 sm:px-9 sm:pb-9 backdrop-blur-md shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
+          <div className="relative border border-[#D9B96A]/25 bg-[#20060E]/78 px-6 pb-8 pt-14 sm:px-9 sm:pb-9 backdrop-blur-md shadow-[0_40px_90px_-30px_rgba(0,0,0,0.95)]">
             <span
               aria-hidden="true"
               className="absolute left-0 right-0 top-0 h-px bg-gradient-to-r from-transparent via-[#E8C46B]/80 to-transparent"
@@ -254,7 +254,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
               <button
                 type="submit"
                 disabled={submitting}
-                className="group relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden px-4 py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#0B2033] transition-all duration-300 cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                className="group relative mt-2 flex w-full items-center justify-center gap-2 overflow-hidden px-4 py-3.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#2B0713] transition-all duration-300 cursor-pointer disabled:cursor-wait disabled:opacity-70"
                 style={{
                   background:
                     'linear-gradient(100deg, #C29B44 0%, #F0D492 32%, #FFF1C9 50%, #E8C46B 68%, #B98F3A 100%)',
@@ -304,7 +304,7 @@ export const LoginView: React.FC<LoginViewProps> = ({
 
       {/* Pie institucional */}
       <footer className="relative z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 border-t border-[#D9B96A]/25 bg-white px-5 py-2.5">
-        <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#0F2942]/60">
+        <span className="text-[9px] font-semibold uppercase tracking-[0.2em] text-[#6B1028]/60">
           Software desarrollado por
         </span>
         <img
