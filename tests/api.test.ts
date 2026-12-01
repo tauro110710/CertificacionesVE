@@ -370,6 +370,13 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(parcial.status, 200);
   assert.equal(parcial.json.certification.fee.paymentStatus, 'parcial');
 
+  const exonerarTrasAbono = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { markExempt: true },
+  });
+  assert.equal(exonerarTrasAbono.status, 409);
+
   const sobrepago = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
     token,
