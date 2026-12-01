@@ -888,6 +888,14 @@ async function startServer() {
     const settings = store.getSettings();
 
     if (payload.markExempt) {
+      if (cert.fee.payments.length > 0) {
+        return res.status(409).json({
+          error: 'No se puede exonerar un honorario después de registrar abonos. Revierta o concilie los pagos antes de cambiar el estado.',
+        });
+      }
+      if (cert.fee.paymentStatus === 'exonerado') {
+        return res.status(409).json({ error: 'Este honorario ya está exonerado.' });
+      }
       cert.fee = { ...cert.fee, paymentStatus: 'exonerado' };
       cert.updatedAt = new Date().toISOString();
       store.updateCertification(cert);
@@ -981,6 +989,9 @@ async function startServer() {
     const agreedVes = Number(
       req.body?.agreedAmountVes ?? cert.fee.agreedAmountVes
     );
+    if (!Number.isFinite(agreedVes) || agreedVes < 0) {
+      return res.status(400).json({ error: 'El monto pactado en bolívares no es válido.' });
+    }
     const fee = {
       ...cert.fee,
       agreedAmountUsd: agreedUsd,
