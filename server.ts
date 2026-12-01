@@ -534,6 +534,11 @@ async function startServer() {
 
   // ----------------------------------------------------------- bootstrap
 
+  // La carga de datos es exclusivamente local: SQLite es la fuente de verdad.
+  app.get('/api/bootstrap', requireAuth, (_req, res) => {
+    res.json(store.loadForClient());
+  });
+
 
 
   // ------------------------------------------------------------- clients
