@@ -393,9 +393,9 @@ function toPublicCertification(cert: Certification) {
 }
 
 function maskPublicTaxId(taxId: string): string {
-  const digitCount = (taxId.match(/\\d/g) || []).length;
+  const digitCount = (taxId.match(/\d/g) || []).length;
   let visibleDigits = 0;
-  return taxId.replace(/\\d/g, (digit) => {
+  return taxId.replace(/\d/g, (digit) => {
     visibleDigits += 1;
     return visibleDigits > digitCount - 4 ? digit : '•';
   });
