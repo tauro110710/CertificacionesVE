@@ -18,7 +18,7 @@ test('findRateForDate returns zero when no exchange-rate history exists',()=>{
 test('findRateForDate selects exact rate or latest prior, never future',()=>{
   assert.equal(findRateForDate(rates,'2026-01-10').usdToVes,60);
   assert.equal(findRateForDate(rates,'2026-01-05').usdToVes,50);
-  assert.equal(findRateForDate(rates,'2025-12-31').usdToVes,50);
+  assert.equal(findRateForDate(rates,'2025-12-31').usdToVes,0);
 });
 
 test('recalculateIncomeItems does not fabricate a rate of one when rate history is empty',()=>{
