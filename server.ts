@@ -213,7 +213,7 @@ function normalizeFee(
   // sin quedar registrado en la bitácora ni poder auditarse.
   const payments = Array.isArray(base?.payments) ? base!.payments : [];
   const agreedAmountUsd = Math.max(0, finiteOr(incoming?.agreedAmountUsd ?? base?.agreedAmountUsd, 0));
-  const rate = summaryRate > 0 ? summaryRate : 1;
+  const rate = summaryRate > 0 ? summaryRate : 0;
   const agreedAmountVes = Math.max(
     0,
     finiteOr(incoming?.agreedAmountVes ?? base?.agreedAmountVes, agreedAmountUsd * rate)
