@@ -1309,7 +1309,6 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                         Redacción asistida en nube desactivada por privacidad. Los datos de clientes y expedientes no se transmiten a servicios externos. Utilice la plantilla profesional local y edite el documento directamente.
                       </p>
                     </div>
-                    </div>
                   </div>
                 )}
 
