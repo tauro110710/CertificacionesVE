@@ -10,6 +10,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: certificacionesve-build-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Pruebas (Node 24 + SQLite temporal)
