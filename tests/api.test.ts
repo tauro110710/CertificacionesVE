@@ -665,7 +665,7 @@ test('limita los intentos de acceso fallidos', async () => {
   for (let intento = 0; intento < 9; intento += 1) {
     ultimo = await api('/api/auth/login', {
       method: 'POST',
-      body: { username: 'atacante', password: `intento-${intento}` },
+      body: { username: `atacante-${intento % 3}`, password: `intento-${intento}` },
     });
   }
   assert.equal(ultimo.status, 429);
