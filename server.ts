@@ -909,9 +909,10 @@ async function startServer() {
     if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
       return res.status(400).json({ error: 'El monto del abono debe ser mayor a cero.' });
     }
-    const paymentDate = isValidIsoDate(payload.date)
-      ? payload.date!
-      : new Date().toISOString().slice(0, 10);
+    if (payload.date != null && !isValidIsoDate(payload.date)) {
+      return res.status(400).json({ error: 'La fecha del abono no es válida (AAAA-MM-DD).' });
+    }
+    const paymentDate = payload.date ?? new Date().toISOString().slice(0, 10);
     const paymentRates = store.listRates();
     const rateUsed = paymentRates.find((r) => r.date === paymentDate)?.usdToVes
       ?? paymentRates.filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date))[0]?.usdToVes
@@ -971,6 +972,10 @@ async function startServer() {
     const agreedUsd = Number(req.body?.agreedAmountUsd ?? cert.fee.agreedAmountUsd);
     if (!Number.isFinite(agreedUsd) || agreedUsd < 0) {
       return res.status(400).json({ error: 'El monto pactado no es válido.' });
+    }
+    const totalPaidUsd = cert.fee.payments.reduce((sum, payment) => sum + payment.amountUsd, 0);
+    if (agreedUsd + 0.01 < totalPaidUsd) {
+      return res.status(400).json({ error: `El honorario pactado no puede ser inferior a los abonos ya registrados (USD ${totalPaidUsd.toFixed(2)}).` });
     }
     const agreedVes = Number(
       req.body?.agreedAmountVes ?? cert.fee.agreedAmountVes
