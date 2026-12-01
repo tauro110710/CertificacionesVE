@@ -167,8 +167,10 @@ const loginFailures = new Map<
   { count: number; windowStart: number; blockedUntil: number }
 >();
 
-function loginAttemptKey(req: Request, username: string): string {
-  return `${req.ip || 'desconocido'}|${username.trim().toLowerCase()}`;
+function loginAttemptKey(req: Request, _username: string): string {
+  // La limitación es por IP para impedir que el atacante evada el bloqueo
+  // alternando nombres de usuario; el usuario sigue siendo relevante en el log.
+  return `ip|${req.ip || req.socket.remoteAddress || 'desconocido'}`;
 }
 
 function loginBlockRemainingMs(key: string): number {
