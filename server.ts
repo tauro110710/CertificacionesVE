@@ -18,6 +18,7 @@ import {
   CERTIFICATION_TYPE_LABELS,
   CONVERSION_RULE_LABELS,
 } from './src/types';
+import { recalculateIncomeItems } from './src/utils/calculations';
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -339,6 +340,36 @@ function normalizeCertification(
   return merged;
 }
 
+/** Recomputes derived certification figures server-side using the stored BCV history. */
+function recomputeCertificationFinancials(cert: Certification): Certification {
+  const computed = recalculateIncomeItems(
+    cert.incomeItems.map((item) => ({
+      ...item,
+      originalAmount: Math.max(0, finiteOr(item.originalAmount, 0)),
+      deductionAmount: Math.max(0, finiteOr(item.deductionAmount, 0)),
+    })),
+    cert.conversionRule,
+    store.listRates(),
+    cert.periodEnd,
+    cert.issuanceDate
+  );
+  const months = Math.max(1, Math.floor(finiteOr(cert.monthsCount, 1)));
+  return {
+    ...cert,
+    incomeItems: computed.items,
+    totalGrossUsd: computed.totalGrossUsd,
+    totalGrossVes: computed.totalGrossVes,
+    totalDeductionsUsd: computed.totalDeductionsUsd,
+    totalDeductionsVes: computed.totalDeductionsVes,
+    totalNetUsd: computed.totalNetUsd,
+    totalNetVes: computed.totalNetVes,
+    appliedSummaryRate: computed.appliedSummaryRate,
+    monthlyAverageUsd: Number((computed.totalNetUsd / months).toFixed(2)),
+    monthlyAverageVes: Number((computed.totalNetVes / months).toFixed(2)),
+    fee: normalizeFee(cert.fee, cert.fee, computed.appliedSummaryRate),
+  };
+}
+
 /** Datos mínimos que puede ver cualquiera que valide un folio por QR. */
 function toPublicCertification(cert: Certification) {
   return {
@@ -623,7 +654,7 @@ async function startServer() {
       : now.slice(0, 10);
     const year = issuanceDate.slice(0, 4);
 
-    const cert = normalizeCertification(
+    const cert = recomputeCertificationFinancials(normalizeCertification(
       {
         ...payload,
         id: `cert-${crypto.randomUUID().slice(0, 8)}`,
@@ -631,7 +662,7 @@ async function startServer() {
         status: payload.status === 'en_revision' ? 'en_revision' : 'borrador',
       },
       null
-    );
+    ));
     cert.draftCode = store.nextDraftCode();
     cert.verificationCode = uniqueVerificationCode(year);
     cert.issuedAt = null;
@@ -665,7 +696,7 @@ async function startServer() {
     }
     const dateError = periodDateError(payload, existing);
     if (dateError) return res.status(400).json({ error: dateError });
-    const updated = normalizeCertification(payload, existing);
+    const updated = recomputeCertificationFinancials(normalizeCertification(payload, existing));
     updated.clientId = clientId;
 
     store.updateCertification(updated);
@@ -692,7 +723,7 @@ async function startServer() {
 
     // Validar el contenido antes de consumir un consecutivo: no debe quedar
     // un folio reservado (ni un hueco en la numeración) por una emisión fallida.
-    const issued = normalizeCertification(req.body as Partial<Certification>, existing);
+    const issued = recomputeCertificationFinancials(normalizeCertification(req.body as Partial<Certification>, existing));
     if (!(issued.totalNetUsd > 0 || issued.totalNetVes > 0)) {
       return res.status(400).json({
         error:
