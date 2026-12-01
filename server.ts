@@ -565,6 +565,14 @@ async function startServer() {
     const tempPath = path.join(os.tmpdir(), `certve-backup-${crypto.randomUUID()}.sqlite3`);
     try {
       store.backupTo(tempPath);
+      appendAudit({
+        action: 'Respaldo SQLite Generado',
+        entityType: 'configuracion',
+        entityId: 'sqlite-backup',
+        entityLabel: downloadName,
+        actor: store.getSettings().accountantName,
+        details: 'Se generó un respaldo local consistente de la base SQLite.',
+      });
       res.download(tempPath, downloadName, (err) => {
         try { fs.rmSync(tempPath, { force: true }); } catch {}
         if (err && !res.headersSent) {
