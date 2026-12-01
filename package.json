@@ -13,7 +13,7 @@
     "build:server": "esbuild server.ts --bundle --platform=node --format=cjs --target=node22 --packages=external --outfile=build/server.cjs",
     "dist:win": "npm run build && npm run build:server && electron-builder --win nsis --publish never",
     "electron": "npm run build && npm run build:server && electron .",
-    "clean": "node -e \"const fs=require(\'node:fs\'); [\'dist\',\'build\',\'release\',\'server.js\'].forEach(p=>fs.rmSync(p,{recursive:true,force:true}))\"",
+    "clean": "node -e \"['dist','build','release','server.js'].forEach(p=>require('node:fs').rmSync(p,{recursive:true,force:true}))\"",
     "lint": "tsc --noEmit",
     "test": "node --import tsx --test tests/*.test.ts"
   },
