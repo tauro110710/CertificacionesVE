@@ -34,8 +34,23 @@ jobs:
 
       # Cubre: unitarios de server/database.ts, migración JSON→SQLite idempotente
       # en directorio temporal y smoke test del API con su propia base SQLite.
+      # tee guarda la salida completa en test-output.txt; pipefail conserva el
+      # código de salida de npm test para que el job falle si falla una prueba.
       - name: Ejecutar pruebas
-        run: npm test
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee test-output.txt
+
+      # Se sube como artefacto propio; el job de build lo copia dentro de dist
+      # para que quede junto al artefacto publicado.
+      - name: Subir salida de pruebas
+        uses: actions/upload-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: test-output.txt
+          if-no-files-found: error
+          retention-days: 14
 
   build:
     name: Typecheck, build y artefacto
@@ -58,6 +73,12 @@ jobs:
 
       - name: Compilar
         run: bun run build
+
+      - name: Anexar salida de pruebas al artefacto
+        uses: actions/download-artifact@v4
+        with:
+          name: resultados-pruebas
+          path: dist
 
       - name: Subir artefacto (dist)
         uses: actions/upload-artifact@v4

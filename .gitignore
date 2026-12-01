@@ -7,6 +7,9 @@ coverage/
 .env*
 !.env.example
 
+# Salida de las pruebas generada por el CI/local (se sube como artefacto)
+test-output.txt
+
 # Base de datos local (datos del despacho, no se versiona)
 data/*.db
 data/*.db-shm
