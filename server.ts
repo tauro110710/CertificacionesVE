@@ -392,11 +392,20 @@ function toPublicCertification(cert: Certification) {
   };
 }
 
+function maskPublicTaxId(taxId: string): string {
+  const digitCount = (taxId.match(/\\d/g) || []).length;
+  let visibleDigits = 0;
+  return taxId.replace(/\\d/g, (digit) => {
+    visibleDigits += 1;
+    return visibleDigits > digitCount - 4 ? digit : '•';
+  });
+}
+
 function toPublicClient(client: Client | null) {
   if (!client) return null;
   return {
     name: client.name,
-    taxId: client.taxId,
+    taxId: maskPublicTaxId(client.taxId),
     personType: client.personType,
     activity: client.activity,
   };
