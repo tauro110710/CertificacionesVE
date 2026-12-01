@@ -87,6 +87,8 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [publicVerifyMode, setPublicVerifyMode] = useState(false);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -608,6 +610,35 @@ export default function App() {
   };
 
 
+  const handleBackupDatabase = async () => {
+    if (!authToken) return;
+    setBackupBusy(true);
+    setBackupNotice(null);
+    try {
+      const response = await fetch('/api/database/backup', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'No se pudo crear el respaldo SQLite.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `CertificacionesVE-respaldo-${new Date().toISOString().slice(0, 10)}.sqlite3`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupNotice('Respaldo SQLite descargado. Guárdelo en un lugar seguro fuera del equipo.');
+    } catch (err) {
+      setBackupNotice(err instanceof Error ? err.message : 'Error al generar el respaldo local.');
+    } finally {
+      setBackupBusy(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
@@ -933,6 +964,14 @@ export default function App() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => void handleBackupDatabase()}
+                      disabled={backupBusy}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" /> {backupBusy ? 'Respaldando…' : 'Respaldo SQLite'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setActiveNav('configuracion')}
                       className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer"
                     >
@@ -941,6 +980,12 @@ export default function App() {
                   </div>
                 </div>
               </section>
+
+              {backupNotice && (
+                <p role="status" className="text-[11px] text-[var(--text-muted)] border-l-2 border-[var(--brand-gold)] pl-2">
+                  {backupNotice}
+                </p>
+              )}
 
               {/* 4 KPI Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
