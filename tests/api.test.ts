@@ -167,6 +167,16 @@ test('configura el acceso inicial y emite sesión', async () => {
   assert.deepEqual(bootstrap.json.clients, []);
   assert.deepEqual(bootstrap.json.certifications, []);
   assert.deepEqual(bootstrap.json.rates, []);
+
+  const backupResponse = await fetch(`${baseUrl}/api/database/backup`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(backupResponse.status, 200);
+  assert.match(backupResponse.headers.get('content-type') || '', /application\/octet-stream/);
+  assert.match(backupResponse.headers.get('content-disposition') || '', /CertificacionesVE-respaldo/);
+  const backupBytes = new Uint8Array(await backupResponse.arrayBuffer());
+  assert.ok(backupBytes.length > 100);
+  assert.equal(new TextDecoder().decode(backupBytes.slice(0, 15)), 'SQLite format 3');
 });
 
 let clientId = '';
