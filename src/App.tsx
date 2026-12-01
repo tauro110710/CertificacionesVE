@@ -687,7 +687,6 @@ export default function App() {
         <CertificationWorkbench
           initialCertification={editingCert.cert}
           isNew={editingCert.isNew}
-          authToken={authToken}
           clients={db.clients}
           rates={db.rates}
           templates={db.templates}
