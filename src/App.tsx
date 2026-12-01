@@ -87,8 +87,6 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [publicVerifyMode, setPublicVerifyMode] = useState(false);
-  const [bcvSyncing, setBcvSyncing] = useState(false);
-  const [bcvNotice, setBcvNotice] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -609,27 +607,6 @@ export default function App() {
     );
   };
 
-  const handleSyncBcv = async () => {
-    setBcvSyncing(true);
-    setBcvNotice(null);
-    try {
-      const resp = await authFetch('/api/rates/sync', { method: 'POST' });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'No se pudo actualizar la tasa BCV.');
-      setDb((prev) =>
-        prev ? { ...prev, rates: data.rates, auditLogs: data.auditLogs || prev.auditLogs } : prev
-      );
-      setBcvNotice(
-        data.rate
-          ? `Tasa BCV ${data.rate.date}: Bs. ${formatRate(data.rate.usdToVes)} por USD.`
-          : 'La tasa BCV ya estaba actualizada.'
-      );
-    } catch (err: unknown) {
-      setBcvNotice(err instanceof Error ? err.message : 'No se pudo consultar la tasa BCV.');
-    } finally {
-      setBcvSyncing(false);
-    }
-  };
 
   if (loading) {
     return (
@@ -899,25 +876,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleSyncBcv()}
-              disabled={bcvSyncing}
-              title="Consultar la tasa oficial del BCV ahora"
-              className="hidden md:inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs text-slate-500 whitespace-nowrap hover:border-[#C9A34A] hover:text-slate-900 disabled:opacity-60 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#C9A34A] ${bcvSyncing ? 'animate-spin' : ''}`} />
-              {latestRate ? (
-                <span>
-                  BCV {latestRate.date}:{' '}
-                  <strong className="font-mono-num text-slate-900">
-                    Bs. {formatRate(latestRate.usdToVes)}
-                  </strong>
-                </span>
-              ) : (
-                <span>Actualizar tasa BCV</span>
-              )}
-            </button>
+
             <button
               type="button"
               onClick={() => startNewCertification('ingresos_personales')}
