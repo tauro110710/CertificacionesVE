@@ -29,11 +29,14 @@ export function findRateForDate(rates: ExchangeRate[], targetDate: string): Exch
   // Fallback a la tasa más antigua disponible
   if (sorted.length > 0) return sorted[sorted.length - 1];
 
+  // Sin tasas registradas no se inventa un valor de cambio: la aplicación debe
+  // mostrar 0 y pedir al contador que sincronice o registre la tasa BCV.
   return {
-    id: 'fallback',
+    id: 'sin-tasa',
     date: targetDate,
-    usdToVes: 52.5,
-    source: 'Referencial',
+    usdToVes: 0,
+    source: 'Manual',
+    notes: 'Sin tasa registrada',
   };
 }
 

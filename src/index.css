@@ -31,12 +31,27 @@
     --accent-link: #0f2942;
     --accent-soft-bg: #f1f5f9;
 
+    /* Identidad institucional CERTIFICACIONES VE */
+    --brand-navy: #0f2942;
+    --brand-navy-deep: #081b2c;
+    --brand-navy-soft: #1b4b73;
+    --brand-gold: #c9a34a;
+    --brand-gold-soft: #f1e3c2;
+    --brand-gold-ink: #8a6a24;
+    --brand-tricolor: linear-gradient(
+      90deg,
+      #ffce00 0 33.33%,
+      #0033a0 33.33% 66.66%,
+      #cf142b 66.66% 100%
+    );
+    --shadow-card: 0 1px 2px rgba(15, 41, 66, 0.05), 0 14px 32px -26px rgba(15, 41, 66, 0.45);
+
     --status-ok: #15803d;
     --status-warn: #b45309;
     --status-err: #b91c1c;
     --status-neutral: #64748b;
 
-    --radius-card: 6px;
+    --radius-card: 8px;
     --radius-control: 6px;
     color-scheme: light;
   }
@@ -56,7 +71,66 @@
   background-color: var(--surface-card);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
   backdrop-filter: blur(4px);
+}
+
+/* Hilo de identidad institucional: franja tricolor y filete dorado */
+.brand-tricolor {
+  background: var(--brand-tricolor);
+}
+
+.brand-rule {
+  height: 1px;
+  background: linear-gradient(90deg, var(--brand-gold) 0%, rgba(201, 163, 74, 0.15) 100%);
+}
+
+.ui-eyebrow {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.ui-title {
+  font-family: var(--font-serif);
+  letter-spacing: -0.01em;
+  color: var(--brand-navy);
+}
+
+.ui-hero {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  color: #f8fafc;
+  background:
+    radial-gradient(120% 150% at 0% 0%, #1b4b73 0%, #123551 42%, #081b2c 100%);
+  box-shadow: 0 24px 60px -40px rgba(8, 27, 44, 0.9);
+}
+
+.ui-hero::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 3px;
+  background: var(--brand-tricolor);
+}
+
+.ui-hero-glow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  filter: blur(90px);
+  opacity: 0.35;
+  background: radial-gradient(circle, var(--brand-gold) 0%, transparent 70%);
+}
+
+.ui-nav-active {
+  background-color: #ffffff;
+  color: var(--brand-navy);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--brand-gold);
 }
 
 .ui-subtle {

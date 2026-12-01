@@ -90,6 +90,8 @@ test.before(async () => {
       GEMINI_API_KEY: '',
       // Sin respaldo legado: la base de la prueba parte de la semilla del código.
       SQLITE_LEGACY_JSON_PATH: path.join(workDir, 'sin-legado.json'),
+      // Las pruebas no dependen de internet: la sincronización BCV se desactiva.
+      BCV_SYNC_DISABLED: 'true',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -164,7 +166,10 @@ test('configura el acceso inicial y emite sesión', async () => {
   assert.equal('authAccount' in bootstrap.json, false);
   assert.ok(Array.isArray(bootstrap.json.clients));
   assert.ok(Array.isArray(bootstrap.json.certifications));
-  assert.ok(bootstrap.json.settings.firmName.length > 0);
+  assert.equal(typeof bootstrap.json.settings.firmName, 'string');
+  assert.deepEqual(bootstrap.json.clients, []);
+  assert.deepEqual(bootstrap.json.certifications, []);
+  assert.deepEqual(bootstrap.json.rates, []);
 });
 
 let clientId = '';
@@ -497,6 +502,17 @@ test('valida y actualiza las tasas BCV', async () => {
 
   const faltante = await api('/api/rates/r-inexistente', { method: 'DELETE', token });
   assert.equal(faltante.status, 404);
+
+  // Se mantiene una tasa de referencia: la última registrada no se elimina.
+  const ultima = await api(`/api/rates/${tasa.id}`, { method: 'DELETE', token });
+  assert.equal(ultima.status, 400);
+
+  const segunda = await api('/api/rates', {
+    method: 'POST',
+    token,
+    body: { date: '2026-11-28', usdToVes: 57.5, source: 'BCV Oficial', notes: 'Referencia' },
+  });
+  assert.equal(segunda.status, 200);
 
   const eliminada = await api(`/api/rates/${tasa.id}`, { method: 'DELETE', token });
   assert.equal(eliminada.status, 200);

@@ -48,6 +48,12 @@ import { AuditLogView, FeesView, VerifyView } from './components/FeesAndAuditVie
 import { FirmSettingsView } from './components/FirmSettingsView';
 import { LoginView } from './components/LoginView';
 
+function initialsAvatar(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
+  const value = parts.map((part) => part[0]?.toUpperCase() ?? '').join('');
+  return value || 'CP';
+}
+
 type NavSection =
   | 'resumen'
   | 'certificaciones'
@@ -77,6 +83,8 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [publicVerifyMode, setPublicVerifyMode] = useState(false);
+  const [bcvSyncing, setBcvSyncing] = useState(false);
+  const [bcvNotice, setBcvNotice] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -597,6 +605,28 @@ export default function App() {
     );
   };
 
+  const handleSyncBcv = async () => {
+    setBcvSyncing(true);
+    setBcvNotice(null);
+    try {
+      const resp = await authFetch('/api/rates/sync', { method: 'POST' });
+      const data = await resp.json();
+      if (!resp.ok) throw new Error(data.error || 'No se pudo actualizar la tasa BCV.');
+      setDb((prev) =>
+        prev ? { ...prev, rates: data.rates, auditLogs: data.auditLogs || prev.auditLogs } : prev
+      );
+      setBcvNotice(
+        data.rate
+          ? `Tasa BCV ${data.rate.date}: Bs. ${formatRate(data.rate.usdToVes)} por USD.`
+          : 'La tasa BCV ya estaba actualizada.'
+      );
+    } catch (err: unknown) {
+      setBcvNotice(err instanceof Error ? err.message : 'No se pudo consultar la tasa BCV.');
+    } finally {
+      setBcvSyncing(false);
+    }
+  };
+
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
@@ -613,7 +643,7 @@ export default function App() {
       <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
         <header className="bg-[#0F2942] px-6 py-3.5 flex items-center justify-between gap-4 border-b border-white/10">
           <img
-            src="/assets/aistudio/logo-horizontal-fondo-oscuro_513aefed.png"
+            src="/brand/logo-ve-dark.png"
             alt="CERTIFICACIONES VE"
             className="h-9 w-auto object-contain"
           />
@@ -631,9 +661,9 @@ export default function App() {
         <footer className="bg-white border-t border-slate-200 px-6 py-4 flex flex-wrap items-center justify-center gap-3 text-xs font-semibold text-slate-600">
           <span>Software desarrollado por</span>
           <img
-            src="/assets/aistudio/1768357353528_36618696.jpg"
+            src="/brand/desarrollador-efas.jpg"
             alt="EFAS Freelancer Soluciones Digitales"
-            className="h-16 w-auto object-contain"
+            className="h-10 w-auto object-contain"
           />
         </footer>
       </div>
@@ -715,12 +745,15 @@ export default function App() {
 
       {/* Sidebar Desktop */}
       <aside className="no-print relative z-10 hidden lg:flex lg:w-64 lg:flex-col bg-[var(--surface-sidebar)] backdrop-blur-sm border-r border-[var(--sidebar-border)] shrink-0">
-        <div className="h-16 px-4 bg-[#0F2942] flex items-center border-b border-white/10 shrink-0">
-          <img
-            src="/assets/aistudio/logo-horizontal-fondo-oscuro_513aefed.png"
-            alt="CERTIFICACIONES VE"
-            className="h-9 w-auto object-contain"
-          />
+        <div className="shrink-0 bg-[#0F2942] border-b border-white/10">
+          <div className="h-16 px-4 flex items-center">
+            <img
+              src="/brand/logo-ve-dark.png"
+              alt="CERTIFICACIONES VE"
+              className="h-9 w-auto object-contain"
+            />
+          </div>
+          <div className="brand-tricolor h-[3px]" />
         </div>
 
         <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
@@ -733,8 +766,8 @@ export default function App() {
                 onClick={() => setActiveNav(id)}
                 className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap cursor-pointer ${
                   active
-                    ? 'bg-slate-100 text-[#0F2942] font-semibold'
-                    : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                    ? 'ui-nav-active'
+                    : 'text-slate-600 hover:bg-white hover:text-slate-900'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
@@ -747,12 +780,12 @@ export default function App() {
         {/* Perfil del Contador y Cierre de Sesión */}
         <div className="p-4 border-t border-[var(--sidebar-border)] space-y-3">
           <div className="flex items-center gap-3">
-            <img
-              src="/src/assets/images/avatar_cpa_director_1795977754831.jpg"
-              alt={db.settings.accountantName}
-              referrerPolicy="no-referrer"
-              className="w-9 h-9 rounded-full object-cover border border-slate-200 shrink-0"
-            />
+            <div
+              aria-hidden="true"
+              className="w-9 h-9 rounded-full bg-[#0F2942] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/40 shrink-0"
+            >
+              {initialsAvatar(authUser?.displayName || db.settings.accountantName)}
+            </div>
             <div className="min-w-0 flex-1">
               <p className="text-xs font-semibold text-slate-900 truncate">
                 {authUser?.displayName || db.settings.accountantName}
@@ -772,14 +805,14 @@ export default function App() {
             </button>
           </div>
 
-          <div className="pt-2.5 border-t border-slate-200/80 flex flex-col items-center justify-center gap-1 bg-white rounded-md px-3 py-2.5 border border-slate-200">
-            <span className="text-[11px] font-semibold text-slate-600">
+          <div className="pt-2.5 flex flex-col items-center justify-center gap-1">
+            <span className="ui-eyebrow text-[9px] text-slate-500">
               Software desarrollado por
             </span>
             <img
-              src="/assets/aistudio/1768357353528_36618696.jpg"
+              src="/brand/desarrollador-efas.jpg"
               alt="EFAS Freelancer Soluciones Digitales"
-              className="h-16 w-auto object-contain"
+              className="h-9 w-auto object-contain"
             />
           </div>
         </div>
@@ -793,9 +826,9 @@ export default function App() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 bg-white h-full flex flex-col border-r border-slate-200 z-10">
-            <div className="h-16 px-4 bg-[#0F2942] flex items-center justify-between border-b border-white/10">
+            <div className="pl-4 pr-3 h-16 bg-[#0F2942] flex items-center justify-between border-b border-white/10">
               <img
-                src="/assets/aistudio/logo-horizontal-fondo-oscuro_513aefed.png"
+                src="/brand/logo-ve-dark.png"
                 alt="CERTIFICACIONES VE"
                 className="h-8 w-auto object-contain max-w-[180px]"
               />
@@ -817,9 +850,7 @@ export default function App() {
                     setMobileMenuOpen(false);
                   }}
                   className={`w-full flex items-center gap-2.5 px-3 py-2 text-xs font-medium rounded-md whitespace-nowrap ${
-                    activeNav === id
-                      ? 'bg-slate-100 text-[#0F2942] font-semibold'
-                      : 'text-slate-600'
+                    activeNav === id ? 'ui-nav-active' : 'text-slate-600'
                   }`}
                 >
                   <Icon className="w-4 h-4 shrink-0" />
@@ -844,7 +875,7 @@ export default function App() {
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0 relative z-10">
         {/* Top Bar Contract */}
-        <header className="no-print h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-6 flex items-center justify-between gap-8 shrink-0">
+        <header className="no-print relative h-14 bg-white/95 backdrop-blur-sm border-b border-slate-200 px-6 flex items-center justify-between gap-8 shrink-0">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -856,22 +887,33 @@ export default function App() {
             </button>
             <div className="flex items-center gap-2 text-xs text-slate-500 truncate">
               <span className="font-medium text-slate-900 whitespace-nowrap">
-                {db.settings.firmName}
+                {db.settings.firmName || 'CERTIFICACIONES VE'}
               </span>
               <span aria-hidden="true">/</span>
               <span className="whitespace-nowrap">{activeNavObj?.label}</span>
             </div>
           </div>
 
-          <div className="flex items-center gap-6 shrink-0">
-            {latestRate && (
-              <span className="hidden md:inline text-xs text-slate-500 whitespace-nowrap">
-                BCV ({latestRate.date}):{' '}
-                <strong className="font-mono-num text-slate-900">
-                  Bs. {formatRate(latestRate.usdToVes)}
-                </strong>
-              </span>
-            )}
+          <div className="flex items-center gap-4 shrink-0">
+            <button
+              type="button"
+              onClick={() => void handleSyncBcv()}
+              disabled={bcvSyncing}
+              title="Consultar la tasa oficial del BCV ahora"
+              className="hidden md:inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs text-slate-500 whitespace-nowrap hover:border-[#C9A34A] hover:text-slate-900 disabled:opacity-60 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-[#C9A34A] ${bcvSyncing ? 'animate-spin' : ''}`} />
+              {latestRate ? (
+                <span>
+                  BCV {latestRate.date}:{' '}
+                  <strong className="font-mono-num text-slate-900">
+                    Bs. {formatRate(latestRate.usdToVes)}
+                  </strong>
+                </span>
+              ) : (
+                <span>Actualizar tasa BCV</span>
+              )}
+            </button>
             <button
               type="button"
               onClick={() => startNewCertification('ingresos_personales')}
@@ -881,6 +923,7 @@ export default function App() {
               <span>Nueva Certificación</span>
             </button>
           </div>
+          <span className="brand-tricolor absolute inset-x-0 bottom-0 h-[2px] opacity-80" aria-hidden="true" />
         </header>
 
         {/* Main Viewport */}
@@ -888,20 +931,66 @@ export default function App() {
           {/* RESUMEN */}
           {activeNav === 'resumen' && (
             <div className="space-y-8">
-              <div>
-                <h1 className="text-xl font-semibold text-slate-900">
-                  Panel de Control Contable
-                </h1>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Gestión integral de certificaciones de ingresos, expedientes, tasas BCV y honorarios profesionales.
+              <section className="ui-hero px-6 py-6 md:px-8 md:py-7">
+                <div className="ui-hero-glow -right-16 -top-24 h-64 w-64" aria-hidden="true" />
+                <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
+                  <div className="min-w-0">
+                    <p className="ui-eyebrow text-[#E3C583]/85">Panel de control contable</p>
+                    <h1 className="ui-title mt-1.5 text-2xl font-semibold text-white md:text-[27px]">
+                      {db.settings.firmName || 'CERTIFICACIONES VE'}
+                    </h1>
+                    <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#D8E4F0]/80">
+                      Certificaciones de ingresos con folio verificable, cálculo multimoneda a tasa BCV
+                      y expedientes custodiados en su base SQLite local.
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-[11px] text-[#D8E4F0]/75">
+                      <span className="inline-flex items-center gap-1.5">
+                        <ShieldCheck className="h-3.5 w-3.5 text-[#C9A34A]" />
+                        {db.settings.accountantName || 'Contador responsable'}
+                        {db.settings.cpcNumber ? ` · ${db.settings.cpcNumber}` : ''}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <RefreshCw className="h-3.5 w-3.5 text-[#C9A34A]" />
+                        {latestRate
+                          ? `BCV Bs. ${formatRate(latestRate.usdToVes)} · ${latestRate.date}`
+                          : 'Tasa BCV pendiente de actualizar'}
+                      </span>
+                      <span className="inline-flex items-center gap-1.5">
+                        <Users className="h-3.5 w-3.5 text-[#C9A34A]" />
+                        {db.clients.length} {db.clients.length === 1 ? 'expediente' : 'expedientes'}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => startNewCertification('ingresos_personales')}
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#C9A34A] px-4 py-2 text-xs font-semibold text-[#0B2033] hover:bg-[#DDB865] transition-colors cursor-pointer"
+                    >
+                      <FilePlus2 className="h-3.5 w-3.5" /> Nueva certificación
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveNav('configuracion')}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer"
+                    >
+                      <Settings className="h-3.5 w-3.5" /> Identidad de la firma
+                    </button>
+                  </div>
+                </div>
+              </section>
+
+              {bcvNotice && (
+                <p className="text-[11px] text-[var(--brand-gold-ink)] border-l-2 border-[var(--brand-gold)] pl-2">
+                  {bcvNotice}
                 </p>
-              </div>
+              )}
 
               {/* 4 KPI Strip */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <div className="ui-card p-5">
-                  <p className="text-xs text-slate-500">Certificaciones Emitidas</p>
-                  <p className="font-mono-num text-2xl font-semibold text-slate-900 mt-1">
+                <div className="ui-card border-t-2 border-t-[var(--brand-gold)] p-5">
+                  <p className="ui-eyebrow">Certificaciones Emitidas</p>
+                  <p className="ui-title font-mono-num text-2xl font-semibold mt-1.5">
                     {kpis.issuedCount}
                   </p>
                   <p className="text-[11px] text-slate-500 mt-1 font-mono-num">
@@ -910,8 +999,8 @@ export default function App() {
                 </div>
 
                 <div className="ui-card p-5">
-                  <p className="text-xs text-slate-500">En Borrador / Revisión</p>
-                  <p className="font-mono-num text-2xl font-semibold text-amber-700 mt-1">
+                  <p className="ui-eyebrow">En Borrador / Revisión</p>
+                  <p className="font-mono-num text-2xl font-semibold text-amber-700 mt-1.5">
                     {kpis.pendingCount}
                   </p>
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -920,8 +1009,8 @@ export default function App() {
                 </div>
 
                 <div className="ui-card p-5">
-                  <p className="text-xs text-slate-500">Honorarios por Cobrar</p>
-                  <p className="font-mono-num text-2xl font-semibold text-[#0F2942] mt-1">
+                  <p className="ui-eyebrow">Honorarios por Cobrar</p>
+                  <p className="ui-title font-mono-num text-2xl font-semibold mt-1.5">
                     USD {formatUSD(kpis.receivableUsd)}
                   </p>
                   <p className="text-[11px] text-slate-500 mt-1">
@@ -930,19 +1019,30 @@ export default function App() {
                 </div>
 
                 <div className="ui-card p-5">
-                  <p className="text-xs text-slate-500">Tasa BCV Vigente</p>
-                  <p className="font-mono-num text-2xl font-semibold text-slate-900 mt-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="ui-eyebrow">Tasa BCV Vigente</p>
+                    <button
+                      type="button"
+                      onClick={() => void handleSyncBcv()}
+                      disabled={bcvSyncing}
+                      title="Actualizar desde el BCV"
+                      className="text-slate-400 hover:text-[#8a6a24] disabled:opacity-60 cursor-pointer"
+                    >
+                      <RefreshCw className={`h-3.5 w-3.5 ${bcvSyncing ? 'animate-spin' : ''}`} />
+                    </button>
+                  </div>
+                  <p className="ui-title font-mono-num text-2xl font-semibold mt-1.5">
                     Bs. {latestRate ? formatRate(latestRate.usdToVes) : '—'}
                   </p>
                   <p className="text-[11px] text-slate-500 mt-1 font-mono-num">
-                    Fecha: {latestRate?.date || '—'}
+                    Fecha: {latestRate?.date || 'sin registrar'}
                   </p>
                 </div>
               </div>
 
               {/* Accesos Rápidos por Modalidad */}
               <div className="ui-card p-5 space-y-3">
-                <h2 className="text-sm font-semibold text-slate-900">
+                <h2 className="ui-title text-sm font-semibold">
                   Elaborar Nueva Certificación por Modalidad
                 </h2>
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
@@ -1372,6 +1472,9 @@ export default function App() {
               rates={db.rates}
               onSaveRate={handleSaveRate}
               onDeleteRate={handleDeleteRate}
+              onSyncBcv={handleSyncBcv}
+              bcvSyncing={bcvSyncing}
+              bcvNotice={bcvNotice}
             />
           )}
 

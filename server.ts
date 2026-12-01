@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import { GoogleGenAI, Type } from '@google/genai';
 import { derivePaymentStatus, getStore } from './server/database';
+import { syncBcvRate } from './server/bcv';
 import {
   AuditEntry,
   AuthUser,
@@ -372,6 +373,28 @@ function appendAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry[] 
   return store.listAudit();
 }
 
+/**
+ * Actualiza la tasa oficial desde la API pública del BCV. Si no hay internet o
+ * la API no responde, se conservan las tasas registradas y la aplicación sigue
+ * funcionando sin interrumpir al usuario.
+ */
+async function syncRatesFromBcv(force: boolean) {
+  const result = await syncBcvRate(store, { force });
+  if (result.ok && result.updated && result.rate) {
+    appendAudit({
+      action: 'Tasa BCV Actualizada',
+      entityType: 'tasa',
+      entityId: result.rate.id,
+      entityLabel: `${result.rate.date} · Bs. ${result.rate.usdToVes.toFixed(4)}`,
+      actor: store.getSettings().accountantName || 'Sistema',
+      details: `Tasa oficial obtenida automáticamente de la API pública del BCV: Bs. ${result.rate.usdToVes.toFixed(4)} / USD.`,
+    });
+  } else if (!result.ok) {
+    console.warn('[bcv] No se pudo actualizar la tasa automáticamente:', result.error);
+  }
+  return result;
+}
+
 async function startServer() {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
@@ -495,7 +518,10 @@ async function startServer() {
 
   // ----------------------------------------------------------- bootstrap
 
-  app.get('/api/bootstrap', requireAuth, (_req, res) => {
+  app.get('/api/bootstrap', requireAuth, async (_req, res) => {
+    // Intento silencioso y como máximo cada 30 minutos: la tasa vigente queda
+    // al día sin que el contador tenga que registrarla manualmente.
+    await syncRatesFromBcv(false);
     res.json(store.loadForClient());
   });
 
@@ -666,6 +692,14 @@ async function startServer() {
       return res.status(400).json({
         error:
           'No puede emitirse una certificación sin ingresos calculados: el monto neto debe ser mayor a cero.',
+      });
+    }
+    // El folio certifica cifras en USD y su contravalor en bolívares: emitir sin
+    // una tasa BCV vigente dejaría el documento con montos en Bs. en cero.
+    if (!(issued.totalNetVes > 0) || !(issued.appliedSummaryRate > 0)) {
+      return res.status(400).json({
+        error:
+          'No puede emitirse una certificación sin tasa BCV aplicada. Actualice la tasa desde «Tasas BCV» y vuelva a calcular los montos.',
       });
     }
     if (!issued.draftBodyText.trim()) {
@@ -944,6 +978,20 @@ async function startServer() {
       details: `Tasa ${rate.source} fijada en Bs. ${rate.usdToVes.toFixed(4)} / USD.`,
     });
     res.json({ rates: store.listRates(), auditLogs });
+  });
+
+  // Actualización manual: consulta la API pública del BCV en el momento.
+  app.post('/api/rates/sync', requireAuth, async (_req, res) => {
+    const result = await syncRatesFromBcv(true);
+    if (!result.ok) {
+      return res.status(503).json({
+        error:
+          'No se pudo consultar la tasa oficial del BCV. Verifique la conexión a internet o registre la tasa manualmente.',
+        detail: result.error,
+        rates: store.listRates(),
+      });
+    }
+    res.json({ ok: true, updated: result.updated, rate: result.rate, rates: store.listRates() });
   });
 
   app.delete('/api/rates/:id', requireAuth, (req, res) => {
@@ -1238,6 +1286,8 @@ Reglas estrictas:
   app.listen(PORT, '0.0.0.0', () => {
     console.log(`CERTIFICACIONES VE server running on http://0.0.0.0:${PORT}`);
     console.log(`[db] SQLite local: ${store.filePath}`);
+    // Primer intento al arrancar: deja la tasa vigente lista sin bloquear.
+    void syncRatesFromBcv(false);
   });
 }
 

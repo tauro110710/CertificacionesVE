@@ -1124,6 +1124,12 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                       {montoEnLetrasVES(cert.totalNetVes)} (Tasa promedio aplicada Bs.{' '}
                       {formatRate(cert.appliedSummaryRate)})
                     </p>
+                    {rates.length === 0 && (
+                      <p className="text-[11px] text-[var(--status-warn)] border-l-2 border-[var(--status-warn)] pl-2">
+                        No hay tasas BCV registradas: los montos en bolívares quedan en cero y el
+                        folio no podrá emitirse. Actualice la tasa desde «Tasas BCV».
+                      </p>
+                    )}
                   </div>
                 </div>
               </div>

@@ -107,9 +107,16 @@ test('los clientes nuevos se insertan al inicio y respetan el orden', () => {
 test('upsertRate actualiza la tasa de una fecha sin duplicarla ni cambiar su id', () => {
   const { store, dir } = newStore();
   try {
-    const antes = store.countRates();
-    const existente = store.listRates().find((rate) => rate.date === '2026-11-28');
-    assert.ok(existente, 'la semilla incluye la tasa del 2026-11-28');
+    // Una instalación nueva arranca sin tasas de ejemplo.
+    assert.equal(store.countRates(), 0);
+    const existente = store.upsertRate({
+      id: 'r-2026-11-28',
+      date: '2026-11-28',
+      usdToVes: 56.842,
+      source: 'BCV Oficial',
+      notes: 'Tasa inicial',
+    });
+    assert.equal(store.countRates(), 1);
 
     const resultado = store.upsertRate({
       id: 'id-nuevo-ignorado',
@@ -119,7 +126,7 @@ test('upsertRate actualiza la tasa de una fecha sin duplicarla ni cambiar su id'
       notes: 'Corrección',
     });
 
-    assert.equal(store.countRates(), antes);
+    assert.equal(store.countRates(), 1);
     assert.equal(resultado.id, existente.id);
     const actualizada = store.getRate(existente.id);
     assert.equal(actualizada?.usdToVes, 60.1234);
@@ -257,7 +264,9 @@ test('los ajustes importados se fusionan con los valores por defecto', () => {
   const { store, dir } = newStore();
   try {
     const settings = store.getSettings();
-    assert.ok(settings.firmName.length > 0);
+    // La instalación nueva no trae identidad de firma precargada.
+    assert.equal(settings.firmName, '');
+    assert.equal(settings.nextSequence, 1);
     assert.ok(settings.stampConfig.shape === 'circular' || settings.stampConfig.shape === 'rectangular');
 
     store.saveSettings({ ...settings, firmName: 'Firma Editada', nextSequence: 12 });
