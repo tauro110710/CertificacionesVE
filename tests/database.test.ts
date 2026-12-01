@@ -23,6 +23,18 @@ function newStore(): { store: InstanceType<typeof SqliteStore>; dir: string } {
   return { store, dir };
 }
 
+test('integrityCheck confirma integridad SQLite y checkpoint WAL no falla', () => {
+  const { store, dir } = newStore();
+  try {
+    assert.deepEqual(store.integrityCheck(), ['ok']);
+    store.checkpointWal();
+    assert.deepEqual(store.integrityCheck(), ['ok']);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
 test('derivePaymentStatus calcula el estado desde los abonos reales', () => {
   const base = { agreedAmountUsd: 100, payments: [] as { amountUsd: number }[] };
   assert.equal(derivePaymentStatus({ ...base, paymentStatus: 'pendiente' }), 'pendiente');
