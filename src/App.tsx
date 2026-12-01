@@ -946,7 +946,7 @@ export default function App() {
                         <RefreshCw className="h-3.5 w-3.5 text-[#C9A34A]" />
                         {latestRate
                           ? `BCV Bs. ${formatRate(latestRate.usdToVes)} · ${latestRate.date}`
-                          : 'Tasa BCV pendiente de actualizar'}
+                          : 'Tasa BCV pendiente de registrar'}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <Users className="h-3.5 w-3.5 text-[#C9A34A]" />
