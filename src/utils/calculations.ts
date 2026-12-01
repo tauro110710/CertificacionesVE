@@ -63,7 +63,13 @@ export function recalculateIncomeItems(
   appliedSummaryRate: number;
 } {
   // Calcular tasa promedio del período si la regla es weighted_average
-  const periodRates = rates.filter((r) => r.date <= periodEnd).slice(0, 6);
+  // Se ordena explícitamente: la media ponderada tomaba "las 6 primeras" del
+  // arreglo recibido, que no está garantizado que venga de más reciente a más
+  // antigua.
+  const periodRates = [...rates]
+    .filter((r) => r.date <= periodEnd)
+    .sort((a, b) => b.date.localeCompare(a.date))
+    .slice(0, 6);
   const avgTableRate =
     periodRates.length > 0
       ? periodRates.reduce((acc, r) => acc + r.usdToVes, 0) / periodRates.length

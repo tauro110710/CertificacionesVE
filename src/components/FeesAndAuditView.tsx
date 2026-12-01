@@ -46,6 +46,28 @@ export const FeesView: React.FC<FeesViewProps> = ({
   const [method, setMethod] = useState<PaymentMethod>('Transferencia Bancaria');
   const [reference, setReference] = useState('');
   const [payError, setPayError] = useState<string | null>(null);
+  const [exemptingId, setExemptingId] = useState<string | null>(null);
+
+  // El estado "exonerado" existía en la API y en los tipos, pero no había
+  // botón para aplicarlo: quedaba inalcanzable desde la interfaz.
+  const handleExempt = async (cert: Certification) => {
+    const label = cert.certificateNumber || cert.draftCode;
+    const confirmado = window.confirm(
+      `¿Exonerar los honorarios de ${label}? La exoneración quedará registrada en la bitácora.`
+    );
+    if (!confirmado) return;
+    setExemptingId(cert.id);
+    setPayError(null);
+    try {
+      await onAddPayment(cert.id, { markExempt: true });
+    } catch (err: unknown) {
+      setPayError(
+        err instanceof Error ? err.message : 'No se pudo exonerar el honorario.'
+      );
+    } finally {
+      setExemptingId(null);
+    }
+  };
 
   const summary = useMemo(() => {
     let agreed = 0;
@@ -135,6 +157,12 @@ export const FeesView: React.FC<FeesViewProps> = ({
           </p>
         </div>
       </div>
+
+      {payError && !payingCert && (
+        <p className="text-xs text-[var(--status-err)] border-l-2 border-[var(--status-err)] pl-2">
+          {payError}
+        </p>
+      )}
 
       {payingCert && (
         <form onSubmit={handleSubmitPay} className="ui-card p-5 space-y-4">
@@ -271,16 +299,27 @@ export const FeesView: React.FC<FeesViewProps> = ({
                     <td className="py-2.5 px-4">
                       <FeeStatusText status={cert.fee.paymentStatus} />
                     </td>
-                    <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                      {cert.fee.paymentStatus !== 'pagado' &&
+                    <td className="py-2.5 px-4 text-right whitespace-nowrap space-x-3">
+                      {cert.status !== 'anulada' &&
+                        cert.fee.paymentStatus !== 'pagado' &&
                         cert.fee.paymentStatus !== 'exonerado' && (
-                          <button
-                            type="button"
-                            onClick={() => handleOpenPay(cert)}
-                            className="text-xs font-medium text-[var(--accent-link)] hover:underline cursor-pointer"
-                          >
-                            Registrar Cobro
-                          </button>
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => handleOpenPay(cert)}
+                              className="text-xs font-medium text-[var(--accent-link)] hover:underline cursor-pointer"
+                            >
+                              Registrar Cobro
+                            </button>
+                            <button
+                              type="button"
+                              disabled={exemptingId === cert.id}
+                              onClick={() => void handleExempt(cert)}
+                              className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
+                            >
+                              Exonerar
+                            </button>
+                          </>
                         )}
                     </td>
                   </tr>
@@ -469,19 +508,26 @@ export const VerifyView: React.FC<VerifyViewProps> = ({
                   </div>
                 )}
 
-                {settings && onLogReprint && onOpenCertification && verifiedRecord && (
-                  <div className="flex items-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        await generateCertificationPdf(verifiedRecord, result.client!, settings);
-                        await onLogReprint(verifiedRecord.id);
-                      }}
-                      className="ui-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium cursor-pointer"
-                    >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>Reimprimir PDF</span>
-                    </button>
+                {settings && onOpenCertification && verifiedRecord && (
+                  <div className="flex flex-wrap items-center gap-3 pt-2">
+                    {result.valid && onLogReprint && (
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await generateCertificationPdf(verifiedRecord, result.client!, settings);
+                          await onLogReprint(verifiedRecord.id);
+                        }}
+                        className="ui-btn-primary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium cursor-pointer"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Reimprimir PDF</span>
+                      </button>
+                    )}
+                    {!result.valid && (
+                      <span className="text-xs font-semibold text-[var(--status-err)]">
+                        Folio no vigente: no procede reimpresión oficial.
+                      </span>
+                    )}
                     <button
                       type="button"
                       onClick={() => onOpenCertification(verifiedRecord)}

@@ -8,6 +8,7 @@ import {
   Edit3,
   FilePlus2,
   ArrowLeft,
+  Archive,
 } from 'lucide-react';
 import {
   Certification,
@@ -39,6 +40,26 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
   const [editingClient, setEditingClient] = useState<Partial<Client> | null>(null);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [archivingId, setArchivingId] = useState<string | null>(null);
+
+  // El expediente admite archivo/reactivación: el campo status existía en el
+  // modelo y en la API pero no había forma de cambiarlo desde la interfaz.
+  const toggleArchive = async (client: Client) => {
+    setArchivingId(client.id);
+    setFormError(null);
+    try {
+      await onSaveClient(
+        { status: client.status === 'archivado' ? 'activo' : 'archivado' },
+        client.id
+      );
+    } catch (err: unknown) {
+      setFormError(
+        err instanceof Error ? err.message : 'No se pudo cambiar el estado del expediente.'
+      );
+    } finally {
+      setArchivingId(null);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -119,6 +140,17 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
           <div className="flex items-center gap-2">
             <button
               type="button"
+              disabled={archivingId === selectedClient.id}
+              onClick={() => void toggleArchive(selectedClient)}
+              className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium cursor-pointer disabled:opacity-50"
+            >
+              <Archive className="w-3.5 h-3.5" />
+              <span>
+                {selectedClient.status === 'archivado' ? 'Reactivar Expediente' : 'Archivar Expediente'}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={() => setEditingClient(selectedClient)}
               className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium cursor-pointer"
             >
@@ -138,6 +170,11 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
 
         {/* Ficha del Expediente */}
         <div className="ui-card p-6">
+          {selectedClient.status === 'archivado' && (
+            <p className="mb-4 inline-flex items-center gap-1.5 rounded border border-[var(--border-hairline)] bg-[var(--surface-subtle)] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+              <Archive className="h-3 w-3" /> Expediente archivado
+            </p>
+          )}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 text-xs">
             <div>
               <p className="text-[var(--text-muted)]">Tipo / Identificación</p>
@@ -506,6 +543,12 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
         </div>
       </div>
 
+      {formError && (
+        <p className="text-xs text-[var(--status-err)] border-l-2 border-[var(--status-err)] pl-2">
+          {formError}
+        </p>
+      )}
+
       {/* Tabla de Clientes */}
       <div className="ui-card overflow-hidden">
         <div className="overflow-x-auto">
@@ -532,7 +575,14 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                           <User className="w-4 h-4 text-[var(--text-subtle)] shrink-0" />
                         )}
                         <div>
-                          <p className="font-medium text-[var(--text-main)]">{client.name}</p>
+                          <p className="font-medium text-[var(--text-main)]">
+                            {client.name}
+                            {client.status === 'archivado' && (
+                              <span className="ml-2 inline-flex items-center gap-1 rounded bg-[var(--surface-subtle)] px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-[var(--text-muted)]">
+                                <Archive className="h-2.5 w-2.5" /> Archivado
+                              </span>
+                            )}
+                          </p>
                           <p className="text-[11px] text-[var(--text-muted)]">
                             {client.personType === 'juridica' ? 'Persona Jurídica' : 'Persona Natural'}{' '}
                             · {client.email || client.phone || 'Sin contacto'}
@@ -561,9 +611,23 @@ export const ClientsView: React.FC<ClientsViewProps> = ({
                       <button
                         type="button"
                         onClick={() => onNewCertificationForClient(client.id)}
-                        className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer"
+                        disabled={client.status === 'archivado'}
+                        title={
+                          client.status === 'archivado'
+                            ? 'Reactive el expediente para certificar'
+                            : undefined
+                        }
+                        className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         + Certificar
+                      </button>
+                      <button
+                        type="button"
+                        disabled={archivingId === client.id}
+                        onClick={() => void toggleArchive(client)}
+                        className="text-xs font-medium text-[var(--text-muted)] hover:text-[var(--text-main)] cursor-pointer disabled:opacity-40"
+                      >
+                        {client.status === 'archivado' ? 'Reactivar' : 'Archivar'}
                       </button>
                     </td>
                   </tr>

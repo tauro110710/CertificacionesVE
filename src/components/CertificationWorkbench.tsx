@@ -65,6 +65,7 @@ interface WorkbenchProps {
   onSave: (cert: Certification, isNew: boolean) => Promise<Certification>;
   onIssue: (cert: Certification, isNew: boolean) => Promise<Certification>;
   onAnnul: (certId: string, reason: string) => Promise<Certification>;
+  onDiscard: (certId: string) => Promise<void>;
   onLogReprint: (certId: string) => Promise<void>;
   onAddPayment: (
     certId: string,
@@ -101,6 +102,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
   onSave,
   onIssue,
   onAnnul,
+  onDiscard,
   onLogReprint,
   onAddPayment,
   onClose,
@@ -466,6 +468,28 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
     }
   };
 
+  const handleDiscard = async () => {
+    if (isNewRecord) {
+      onClose();
+      return;
+    }
+    const confirmed = window.confirm(
+      '¿Descartar este borrador? Se eliminará del archivo y el descarte quedará registrado en la bitácora.'
+    );
+    if (!confirmed) return;
+    setSaving(true);
+    try {
+      await onDiscard(cert.id);
+      onClose();
+    } catch (err: unknown) {
+      setFeedback({
+        type: 'err',
+        text: err instanceof Error ? err.message : 'No se pudo descartar el borrador.',
+      });
+      setSaving(false);
+    }
+  };
+
   const handleRecordPayment = async () => {
     if (isNewRecord) {
       setFeedback({
@@ -624,6 +648,17 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 <span>Emitir Oficial</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleDiscard}
+                title="Descartar borrador"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[var(--status-err)] border border-[var(--border-hairline)] rounded-md whitespace-nowrap shrink-0 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Descartar</span>
               </button>
             </>
           )}
@@ -1467,7 +1502,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                         Honorario Pactado (USD)
                       </label>
                       <input
-                        disabled={isLocked}
+                        disabled={cert.status === 'anulada'}
                         type="number"
                         step="0.01"
                         value={cert.fee.agreedAmountUsd}
@@ -1499,7 +1534,9 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                     </div>
                   </div>
 
-                  {!isNewRecord && cert.fee.paymentStatus !== 'pagado' && (
+                  {!isNewRecord &&
+                    cert.status !== 'anulada' &&
+                    cert.fee.paymentStatus !== 'pagado' && (
                     <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
                       <p className="text-xs font-medium text-[var(--text-main)]">
                         Registrar Abono / Pago

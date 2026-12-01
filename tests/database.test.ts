@@ -165,6 +165,24 @@ test('la bitácora se antepone y queda acotada a 500 registros', () => {
   }
 });
 
+test('deleteCertification elimina solo el expediente indicado', () => {
+  const { store, dir } = newStore();
+  try {
+    const uno = makeCertification();
+    const dos = makeCertification();
+    store.insertCertification(uno);
+    store.insertCertification(dos);
+
+    assert.equal(store.deleteCertification(uno.id), true);
+    assert.equal(store.getCertification(uno.id), null);
+    assert.ok(store.getCertification(dos.id));
+    assert.equal(store.deleteCertification('cert-inexistente'), false);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
 test('findCertificationByQuery localiza por folio o código sin distinguir mayúsculas', () => {
   const { store, dir } = newStore();
   try {

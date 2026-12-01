@@ -286,7 +286,7 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
               <div>
                 <label className="block text-[11px] text-[var(--text-muted)] mb-1">Vista previa</label>
                 <p className="font-mono-num text-xs font-semibold text-[var(--accent-link)] py-1.5">
-                  {draft.numberPrefix}-2026-
+                  {draft.numberPrefix}-{new Date().getFullYear()}-
                   {String(draft.nextSequence).padStart(draft.numberPadding || 4, '0')}
                 </p>
               </div>

@@ -421,7 +421,10 @@ export class SqliteStore {
     const rows = this.db
       .prepare('SELECT data FROM certifications ORDER BY sort_order ASC, rowid ASC')
       .all() as Row[];
-    return rows.map((row) => parseJson<Certification>(row.data, null as unknown as Certification));
+    // Un registro con JSON corrupto no debe romper todo el tablero: se omite.
+    return rows
+      .map((row) => parseJson<Certification | null>(row.data, null))
+      .filter((cert): cert is Certification => Boolean(cert && cert.id && cert.fee));
   }
 
   getCertification(id: string): Certification | null {
@@ -467,6 +470,12 @@ export class SqliteStore {
     this.db
       .prepare('UPDATE certifications SET data = ? WHERE id = ?')
       .run(JSON.stringify(cert), cert.id);
+  }
+
+  /** Elimina definitivamente un expediente (solo borradores; lo valida la API). */
+  deleteCertification(id: string): boolean {
+    const result = this.db.prepare('DELETE FROM certifications WHERE id = ?').run(id);
+    return Number(result.changes) > 0;
   }
 
   nextDraftCode(): string {

@@ -25,14 +25,15 @@ export const CertStatusText: React.FC<{ status: CertificationStatus }> = ({ stat
     borrador: { colorVar: 'var(--status-neutral)', Icon: FileEdit },
     anulada: { colorVar: 'var(--status-err)', Icon: XCircle },
   };
-  const { colorVar, Icon } = map[status];
+  // Un estado heredado o corrupto no debe tumbar toda la interfaz.
+  const { colorVar, Icon } = map[status] ?? map.borrador;
   return (
     <span
       style={{ color: colorVar }}
       className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap"
     >
       <Icon className="w-3.5 h-3.5 shrink-0" />
-      <span>{CERTIFICATION_STATUS_LABELS[status]}</span>
+      <span>{CERTIFICATION_STATUS_LABELS[status] ?? status}</span>
     </span>
   );
 };
@@ -47,14 +48,14 @@ export const FeeStatusText: React.FC<{ status: FeePaymentStatus }> = ({ status }
     pendiente: { colorVar: 'var(--status-err)', Icon: AlertTriangle },
     exonerado: { colorVar: 'var(--status-neutral)', Icon: Archive },
   };
-  const { colorVar, Icon } = map[status];
+  const { colorVar, Icon } = map[status] ?? map.pendiente;
   return (
     <span
       style={{ color: colorVar }}
       className="inline-flex items-center gap-1.5 text-xs font-medium whitespace-nowrap"
     >
       <Icon className="w-3.5 h-3.5 shrink-0" />
-      <span>{FEE_STATUS_LABELS[status]}</span>
+      <span>{FEE_STATUS_LABELS[status] ?? status}</span>
     </span>
   );
 };

@@ -314,11 +314,18 @@ export default function App() {
     const today = new Date().toISOString().slice(0, 10);
     const rateObj = findRateForDate(db.rates, today);
     const tpl = db.templates.find((t) => t.type === type) || db.templates[0];
+    // El consecutivo provisional se calcula sobre el máximo real: contar los
+    // registros repetía códigos cuando había expedientes descartados o anulados.
+    const nextDraftNumber =
+      db.certifications.reduce((max, c) => {
+        const match = /^BORR-(\d+)$/.exec(c.draftCode || '');
+        return match ? Math.max(max, Number(match[1])) : max;
+      }, 0) + 1;
 
     const draftStub: Certification = {
       id: `temp-${Date.now()}`,
       certificateNumber: null,
-      draftCode: `BORR-${String(db.certifications.length + 1).padStart(4, '0')}`,
+      draftCode: `BORR-${String(nextDraftNumber).padStart(4, '0')}`,
       verificationCode: `AT-${today.slice(0, 4)}-PEND`,
       clientId: targetClient.id,
       type,
@@ -437,6 +444,21 @@ export default function App() {
         : prev
     );
     return updated;
+  };
+
+  const handleDiscardCert = async (certId: string) => {
+    const resp = await authFetch(`/api/certifications/${certId}`, { method: 'DELETE' });
+    const data = await resp.json();
+    if (!resp.ok) throw new Error(data.error || 'No se pudo descartar el borrador.');
+    setDb((prev) =>
+      prev
+        ? {
+            ...prev,
+            certifications: prev.certifications.filter((c) => c.id !== certId),
+            auditLogs: data.auditLogs || prev.auditLogs,
+          }
+        : prev
+    );
   };
 
   const handleLogReprint = async (certId: string) => {
@@ -662,6 +684,7 @@ export default function App() {
           onSave={handleSaveCert}
           onIssue={handleIssueCert}
           onAnnul={handleAnnulCert}
+          onDiscard={handleDiscardCert}
           onLogReprint={handleLogReprint}
           onAddPayment={handleAddPayment}
           onClose={() => setEditingCert(null)}

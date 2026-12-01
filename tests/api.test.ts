@@ -169,6 +169,7 @@ test('configura el acceso inicial y emite sesión', async () => {
 
 let clientId = '';
 let certId = '';
+let secondId = '';
 let firstDraftCode = '';
 
 test('crea clientes validando los campos obligatorios', async () => {
@@ -216,6 +217,7 @@ test('crea borradores con consecutivo y código de verificación únicos', async
     totalNetUsd: 1200,
     totalNetVes: 48000,
     appliedSummaryRate: 40,
+    draftBodyText: 'Cuerpo de prueba de la certificación.',
     fee: { agreedAmountUsd: 100, agreedAmountVes: 4000, billingCurrency: 'USD' },
   };
 
@@ -236,6 +238,50 @@ test('crea borradores con consecutivo y código de verificación únicos', async
     segundo.json.certification.verificationCode,
     primero.json.certification.verificationCode
   );
+  secondId = segundo.json.certification.id;
+});
+
+test('persiste el paso a revisión y permite descartar el borrador', async () => {
+  const revision = await api(`/api/certifications/${secondId}`, {
+    method: 'PUT',
+    token,
+    body: { status: 'en_revision' },
+  });
+  assert.equal(revision.status, 200);
+  assert.equal(revision.json.certification.status, 'en_revision');
+
+  // Un borrador no es un documento público: la verificación no debe exponerlo.
+  const draftCode = revision.json.certification.draftCode;
+  const publico = await api(`/api/verify/${encodeURIComponent(draftCode)}`);
+  assert.equal(publico.status, 404);
+  assert.equal(publico.json.valid, false);
+
+  const descarte = await api(`/api/certifications/${secondId}`, { method: 'DELETE', token });
+  assert.equal(descarte.status, 200);
+  assert.equal(descarte.json.deletedId, secondId);
+
+  const bootstrap = await api('/api/bootstrap', { token });
+  assert.equal(
+    bootstrap.json.certifications.some((item: { id: string }) => item.id === secondId),
+    false
+  );
+});
+
+test('ignora los abonos inyectados en el cuerpo de la certificación', async () => {
+  const intento = await api(`/api/certifications/${certId}`, {
+    method: 'PUT',
+    token,
+    body: { fee: { agreedAmountUsd: 100, payments: [{ amountUsd: 999 }] } },
+  });
+  assert.equal(intento.status, 200);
+  assert.equal(intento.json.certification.fee.payments.length, 0);
+  assert.equal(intento.json.certification.fee.paymentStatus, 'pendiente');
+});
+
+test('las rutas de API inexistentes responden JSON 404', async () => {
+  const respuesta = await api('/api/ruta-que-no-existe');
+  assert.equal(respuesta.status, 404);
+  assert.match(String(respuesta.json.error), /no encontrada/i);
 });
 
 test('recalcula el estado de honorarios a partir de los abonos', async () => {
@@ -281,6 +327,34 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
 });
 
 test('emite el folio, lo bloquea y registra la reimpresión', async () => {
+  // Sin redacción la emisión debe rechazarse y no consumir consecutivo.
+  const sinCuerpo = await api('/api/certifications', {
+    method: 'POST',
+    token,
+    body: {
+      clientId,
+      issuanceDate: '2026-11-20',
+      totalNetUsd: 500,
+      totalNetVes: 20000,
+      appliedSummaryRate: 40,
+      draftBodyText: '   ',
+      fee: { agreedAmountUsd: 50 },
+    },
+  });
+  assert.equal(sinCuerpo.status, 201);
+  const rechazo = await api(`/api/certifications/${sinCuerpo.json.certification.id}/issue`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+  assert.equal(rechazo.status, 400);
+  assert.match(String(rechazo.json.error), /cuerpo del documento/i);
+  const limpieza = await api(`/api/certifications/${sinCuerpo.json.certification.id}`, {
+    method: 'DELETE',
+    token,
+  });
+  assert.equal(limpieza.status, 200);
+
   const emitida = await api(`/api/certifications/${certId}/issue`, {
     method: 'POST',
     token,
@@ -492,4 +566,16 @@ test('los datos creados quedaron persistidos en SQLite', async () => {
   assert.equal(guardada.status, 'anulada');
   assert.equal(guardada.fee.payments.length, 2);
   assert.ok(bootstrap.json.auditLogs.length >= 3);
+});
+
+test('limita los intentos de acceso fallidos', async () => {
+  let ultimo: { status: number; json: any } = { status: 0, json: null };
+  for (let intento = 0; intento < 9; intento += 1) {
+    ultimo = await api('/api/auth/login', {
+      method: 'POST',
+      body: { username: 'atacante', password: `intento-${intento}` },
+    });
+  }
+  assert.equal(ultimo.status, 429);
+  assert.match(String(ultimo.json.error), /Demasiados intentos/i);
 });

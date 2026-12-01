@@ -130,26 +130,108 @@ function isValidIsoDate(value: unknown): boolean {
   );
 }
 
+function finiteOr(value: unknown, fallback: number): number {
+  const n = Number(value);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/** Valida las fechas del expediente antes de persistir cambios. */
+function periodDateError(
+  payload: Partial<Certification>,
+  existing: Certification | null
+): string | null {
+  const start = payload.periodStart ?? existing?.periodStart;
+  const end = payload.periodEnd ?? existing?.periodEnd;
+  if (payload.issuanceDate != null && !isValidIsoDate(payload.issuanceDate)) {
+    return 'La fecha de emisión no es válida (AAAA-MM-DD).';
+  }
+  if (start != null && start !== '' && !isValidIsoDate(start)) {
+    return 'La fecha de inicio del período no es válida (AAAA-MM-DD).';
+  }
+  if (end != null && end !== '' && !isValidIsoDate(end)) {
+    return 'La fecha de cierre del período no es válida (AAAA-MM-DD).';
+  }
+  if (start && end && isValidIsoDate(start) && isValidIsoDate(end) && start > end) {
+    return 'El inicio del período no puede ser posterior al cierre.';
+  }
+  return null;
+}
+
+// Límite simple de intentos de acceso para frenar la fuerza bruta.
+const LOGIN_WINDOW_MS = 15 * 60 * 1000;
+const LOGIN_MAX_FAILURES = 8;
+const loginFailures = new Map<
+  string,
+  { count: number; windowStart: number; blockedUntil: number }
+>();
+
+function loginAttemptKey(req: Request, username: string): string {
+  return `${req.ip || 'desconocido'}|${username.trim().toLowerCase()}`;
+}
+
+function loginBlockRemainingMs(key: string): number {
+  const entry = loginFailures.get(key);
+  if (!entry) return 0;
+  const now = Date.now();
+  if (entry.blockedUntil > now) return entry.blockedUntil - now;
+  if (now - entry.windowStart > LOGIN_WINDOW_MS) {
+    loginFailures.delete(key);
+  }
+  return 0;
+}
+
+function registerLoginFailure(key: string): void {
+  const now = Date.now();
+  const entry = loginFailures.get(key);
+  if (!entry || now - entry.windowStart > LOGIN_WINDOW_MS) {
+    loginFailures.set(key, { count: 1, windowStart: now, blockedUntil: 0 });
+  } else {
+    entry.count += 1;
+    if (entry.count >= LOGIN_MAX_FAILURES) {
+      entry.count = 0;
+      entry.blockedUntil = now + LOGIN_WINDOW_MS;
+      entry.windowStart = now;
+    }
+  }
+  if (loginFailures.size > 500) {
+    for (const [storedKey, stored] of loginFailures) {
+      if (stored.blockedUntil < now && now - stored.windowStart > LOGIN_WINDOW_MS) {
+        loginFailures.delete(storedKey);
+      }
+    }
+  }
+}
+
 function normalizeFee(
   incoming: Partial<Certification['fee']> | undefined,
   base: Certification['fee'] | undefined,
   summaryRate: number
 ): Certification['fee'] {
-  const payments = Array.isArray(incoming?.payments)
-    ? incoming!.payments
-    : Array.isArray(base?.payments)
-    ? base!.payments
-    : [];
-  const agreedAmountUsd = Number(incoming?.agreedAmountUsd ?? base?.agreedAmountUsd ?? 0);
+  // Los abonos solo entran por /api/certifications/:id/payments. Si se
+  // aceptaran aquí, un cliente podría inyectar pagos falsos (incluso negativos)
+  // sin quedar registrado en la bitácora ni poder auditarse.
+  const payments = Array.isArray(base?.payments) ? base!.payments : [];
+  const agreedAmountUsd = Math.max(0, finiteOr(incoming?.agreedAmountUsd ?? base?.agreedAmountUsd, 0));
+  const rate = summaryRate > 0 ? summaryRate : 1;
+  const agreedAmountVes = Math.max(
+    0,
+    finiteOr(incoming?.agreedAmountVes ?? base?.agreedAmountVes, agreedAmountUsd * rate)
+  );
+  const billingCurrency: 'USD' | 'VES' =
+    incoming?.billingCurrency === 'VES'
+      ? 'VES'
+      : incoming?.billingCurrency === 'USD'
+      ? 'USD'
+      : base?.billingCurrency ?? 'USD';
+  // El estado "exonerado" es una decisión del contador que se registra en la
+  // bitácora vía /payments (markExempt): no se acepta desde el cuerpo, de lo
+  // contrario un cliente podría marcar honorarios como exonerados sin rastro.
+  const paymentStatus = base?.paymentStatus === 'exonerado' ? 'exonerado' : 'pendiente';
   const fee = {
-    agreedAmountUsd: Number.isFinite(agreedAmountUsd) ? agreedAmountUsd : 0,
-    agreedAmountVes: Number(
-      incoming?.agreedAmountVes ??
-        base?.agreedAmountVes ??
-        (Number.isFinite(agreedAmountUsd) ? agreedAmountUsd : 0) * (summaryRate || 1)
-    ),
-    billingCurrency: (incoming?.billingCurrency ?? base?.billingCurrency ?? 'USD') as 'USD' | 'VES',
-    paymentStatus: incoming?.paymentStatus ?? base?.paymentStatus ?? 'pendiente',
+    agreedAmountUsd,
+    agreedAmountVes,
+    billingCurrency,
+    paymentStatus,
     payments,
   };
   return { ...fee, paymentStatus: derivePaymentStatus(fee) };
@@ -160,7 +242,22 @@ function normalizeCertification(
   existing: Certification | null
 ): Certification {
   const now = new Date().toISOString();
+  const today = now.slice(0, 10);
   const reference = existing ?? ({} as Certification);
+  const requested = payload.status;
+  const locked = Boolean(
+    existing && (existing.status === 'emitida' || existing.status === 'anulada')
+  );
+  // El flujo borrador -> en revisión -> emisión debe poder persistirse; una
+  // certificación emitida o anulada queda inmutable.
+  const status: Certification['status'] = locked
+    ? existing!.status
+    : requested === 'en_revision'
+    ? 'en_revision'
+    : requested === 'borrador'
+    ? 'borrador'
+    : existing?.status ?? 'borrador';
+
   const merged: Certification = {
     ...reference,
     ...payload,
@@ -168,18 +265,17 @@ function normalizeCertification(
     certificateNumber: existing ? existing.certificateNumber : null,
     draftCode: existing ? existing.draftCode : '',
     verificationCode: existing ? existing.verificationCode : '',
-    status: existing ? existing.status : 'borrador',
+    status,
     incomeItems: Array.isArray(payload.incomeItems)
       ? payload.incomeItems
       : existing?.incomeItems ?? [],
     supportingDocuments: Array.isArray(payload.supportingDocuments)
       ? payload.supportingDocuments
       : existing?.supportingDocuments ?? [],
-    monthsCount: Math.max(1, Number(payload.monthsCount ?? existing?.monthsCount ?? 1) || 1),
-    appliedSummaryRate:
-      Number(payload.appliedSummaryRate ?? existing?.appliedSummaryRate ?? 0) || 1,
     type:
-      payload.type && CERTIFICATION_TYPE_LABELS[payload.type] ? payload.type : existing?.type ?? 'ingresos_personales',
+      payload.type && CERTIFICATION_TYPE_LABELS[payload.type]
+        ? payload.type
+        : existing?.type ?? 'ingresos_personales',
     conversionRule:
       payload.conversionRule && CONVERSION_RULE_LABELS[payload.conversionRule]
         ? (payload.conversionRule as ConversionRule)
@@ -189,6 +285,56 @@ function normalizeCertification(
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
+
+  // Saneamiento: nunca persistir tipos inesperados, fechas inválidas ni
+  // montos no numéricos que romperían el PDF y los cálculos.
+  merged.title =
+    typeof merged.title === 'string' && merged.title.trim()
+      ? merged.title
+      : 'CERTIFICACIÓN DE INGRESOS';
+  merged.recipient = typeof merged.recipient === 'string' ? merged.recipient : '';
+  merged.city = typeof merged.city === 'string' ? merged.city : '';
+  merged.draftBodyText = typeof merged.draftBodyText === 'string' ? merged.draftBodyText : '';
+  merged.closingClause = typeof merged.closingClause === 'string' ? merged.closingClause : '';
+  merged.observations = typeof merged.observations === 'string' ? merged.observations : '';
+  merged.issuanceDate = isValidIsoDate(merged.issuanceDate)
+    ? merged.issuanceDate
+    : existing?.issuanceDate ?? today;
+  merged.periodStart = isValidIsoDate(merged.periodStart) ? merged.periodStart : today;
+  merged.periodEnd =
+    isValidIsoDate(merged.periodEnd) && merged.periodEnd >= merged.periodStart
+      ? merged.periodEnd
+      : merged.periodStart;
+  merged.monthsCount = Math.max(
+    1,
+    Math.floor(finiteOr(merged.monthsCount, existing?.monthsCount ?? 1))
+  );
+  merged.appliedSummaryRate =
+    Math.max(0, finiteOr(merged.appliedSummaryRate, existing?.appliedSummaryRate ?? 0)) || 1;
+  merged.totalGrossUsd = Math.max(0, finiteOr(merged.totalGrossUsd, existing?.totalGrossUsd ?? 0));
+  merged.totalGrossVes = Math.max(0, finiteOr(merged.totalGrossVes, existing?.totalGrossVes ?? 0));
+  merged.totalDeductionsUsd = Math.max(
+    0,
+    finiteOr(merged.totalDeductionsUsd, existing?.totalDeductionsUsd ?? 0)
+  );
+  merged.totalDeductionsVes = Math.max(
+    0,
+    finiteOr(merged.totalDeductionsVes, existing?.totalDeductionsVes ?? 0)
+  );
+  merged.totalNetUsd = Math.max(0, finiteOr(merged.totalNetUsd, existing?.totalNetUsd ?? 0));
+  merged.totalNetVes = Math.max(0, finiteOr(merged.totalNetVes, existing?.totalNetVes ?? 0));
+  merged.monthlyAverageUsd = Math.max(
+    0,
+    finiteOr(merged.monthlyAverageUsd, existing?.monthlyAverageUsd ?? 0)
+  );
+  merged.monthlyAverageVes = Math.max(
+    0,
+    finiteOr(merged.monthlyAverageVes, existing?.monthlyAverageVes ?? 0)
+  );
+  merged.reprintCount = Math.max(
+    0,
+    Math.floor(finiteOr(merged.reprintCount, existing?.reprintCount ?? 0))
+  );
   merged.fee = normalizeFee(payload.fee, existing?.fee, merged.appliedSummaryRate);
   return merged;
 }
@@ -293,12 +439,23 @@ async function startServer() {
       return res.status(400).json({ error: 'Ingrese su usuario y contraseña.' });
     }
 
+    const attemptKey = loginAttemptKey(req, username);
+    const blockedMs = loginBlockRemainingMs(attemptKey);
+    if (blockedMs > 0) {
+      const minutes = Math.max(1, Math.ceil(blockedMs / 60_000));
+      return res.status(429).json({
+        error: `Demasiados intentos fallidos. Intente de nuevo en ${minutes} minuto(s).`,
+      });
+    }
+
     if (envPasscode) {
       const userOk = timingSafeStringMatch(username.toLowerCase(), envUsername.toLowerCase());
       const passOk = timingSafeStringMatch(password, envPasscode);
       if (!userOk || !passOk) {
+        registerLoginFailure(attemptKey);
         return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
       }
+      loginFailures.delete(attemptKey);
       const user: AuthUser = {
         username: envUsername,
         displayName: settings.accountantName || envUsername,
@@ -316,8 +473,10 @@ async function startServer() {
     const userOk = timingSafeStringMatch(username.toLowerCase(), account.username.toLowerCase());
     const passOk = verifyPasswordScrypt(password, account.passwordHash);
     if (!userOk || !passOk) {
+      registerLoginFailure(attemptKey);
       return res.status(401).json({ error: 'Usuario o contraseña incorrectos.' });
     }
+    loginFailures.delete(attemptKey);
 
     const user: AuthUser = {
       username: account.username,
@@ -426,6 +585,8 @@ async function startServer() {
     if (!client) {
       return res.status(400).json({ error: 'El cliente seleccionado no existe en el expediente.' });
     }
+    const dateError = periodDateError(payload, null);
+    if (dateError) return res.status(400).json({ error: dateError });
     const now = new Date().toISOString();
     const issuanceDate = isValidIsoDate(payload.issuanceDate)
       ? payload.issuanceDate!
@@ -472,6 +633,8 @@ async function startServer() {
     if (!store.getClient(clientId)) {
       return res.status(400).json({ error: 'El cliente seleccionado no existe en el expediente.' });
     }
+    const dateError = periodDateError(payload, existing);
+    if (dateError) return res.status(400).json({ error: dateError });
     const updated = normalizeCertification(payload, existing);
     updated.clientId = clientId;
 
@@ -497,8 +660,24 @@ async function startServer() {
       return res.status(409).json({ error: 'No se puede emitir una certificación anulada.' });
     }
 
+    // Validar el contenido antes de consumir un consecutivo: no debe quedar
+    // un folio reservado (ni un hueco en la numeración) por una emisión fallida.
+    const issued = normalizeCertification(req.body as Partial<Certification>, existing);
+    if (!(issued.totalNetUsd > 0 || issued.totalNetVes > 0)) {
+      return res.status(400).json({
+        error:
+          'No puede emitirse una certificación sin ingresos calculados: el monto neto debe ser mayor a cero.',
+      });
+    }
+    if (!issued.draftBodyText.trim()) {
+      return res.status(400).json({
+        error:
+          'No puede emitirse una certificación sin el cuerpo del documento: compile la plantilla o redacte el texto.',
+      });
+    }
+
     const settings = store.getSettings();
-    const year = (existing.issuanceDate || new Date().toISOString().slice(0, 10)).slice(0, 4);
+    const year = (issued.issuanceDate || new Date().toISOString().slice(0, 10)).slice(0, 4);
     const prefix = settings.numberPrefix || 'CERT';
     const padding = Math.max(1, Number(settings.numberPadding) || 4);
     let seq = Math.max(1, Number(settings.nextSequence) || 1);
@@ -511,7 +690,6 @@ async function startServer() {
     }
 
     const now = new Date().toISOString();
-    const issued = normalizeCertification(req.body as Partial<Certification>, existing);
     issued.certificateNumber = certificateNumber;
     issued.status = 'emitida';
     issued.issuedAt = now;
@@ -573,6 +751,31 @@ async function startServer() {
       details: `Anulación registrada. Motivo: ${reason}`,
     });
     res.json({ certification: updated, auditLogs });
+  });
+
+  // Descartar un borrador: el propio sistema indicaba "un borrador puede
+  // descartarse", pero no existía ninguna vía para hacerlo.
+  app.delete('/api/certifications/:id', requireAuth, (req, res) => {
+    const existing = store.getCertification(req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Certificación no encontrada.' });
+    if (existing.status === 'emitida' || existing.status === 'anulada') {
+      return res.status(409).json({
+        error:
+          'Solo pueden descartarse borradores o expedientes en revisión; un folio emitido debe anularse con motivo.',
+      });
+    }
+    if (!store.deleteCertification(existing.id)) {
+      return res.status(404).json({ error: 'Certificación no encontrada.' });
+    }
+    const auditLogs = appendAudit({
+      action: 'Borrador Descartado',
+      entityType: 'certificacion',
+      entityId: existing.id,
+      entityLabel: existing.draftCode || existing.id,
+      actor: store.getSettings().accountantName,
+      details: `Se descartó el expediente en estado ${existing.status} sin emisión de folio.`,
+    });
+    res.json({ deletedId: existing.id, auditLogs });
   });
 
   app.post('/api/certifications/:id/reprint', requireAuth, (req, res) => {
@@ -851,18 +1054,22 @@ async function startServer() {
   // -------------------------------------- verificación pública (QR / folio)
 
   app.get('/api/verify/:query', (req, res) => {
-    const q = decodeURIComponent(req.params.query || '').trim();
+    // Express ya entrega el parámetro decodificado; volver a decodificarlo
+    // lanzaba URIError con entradas que contienen "%".
+    const q = String(req.params.query || '').trim();
     if (!q) {
       return res.status(400).json({
         error: 'Ingrese un número de certificación o código de verificación.',
       });
     }
     const cert = store.findCertificationByQuery(q);
-    if (!cert) {
+    // Los borradores y expedientes en revisión no son documentos públicos:
+    // no deben poder consultarse ni filtrarse por este endpoint abierto.
+    if (!cert || (cert.status !== 'emitida' && cert.status !== 'anulada')) {
       return res.status(404).json({
         valid: false,
         error:
-          'No se encontró ninguna certificación registrada con ese número o código de verificación.',
+          'No se encontró ninguna certificación emitida con ese número o código de verificación.',
       });
     }
     const settings = store.getSettings();
@@ -994,6 +1201,11 @@ Reglas estrictas:
       const message = err instanceof Error ? err.message : 'Error desconocido al invocar Gemini API.';
       res.status(500).json({ error: `No se pudo generar la redacción asistida: ${message}` });
     }
+  });
+
+  // Cualquier ruta /api desconocida responde JSON y no el index.html del SPA.
+  app.use('/api', (_req, res) => {
+    res.status(404).json({ error: 'Ruta de la API no encontrada.' });
   });
 
   // ----------------------------------------------------- Vite / estáticos
