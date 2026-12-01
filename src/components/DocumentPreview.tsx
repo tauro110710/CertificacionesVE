@@ -26,10 +26,10 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
   const docNumber = certification.certificateNumber || certification.draftCode;
 
   useEffect(() => {
-    const verifyUrl = `${window.location.origin}/?verificar=${encodeURIComponent(
-      certification.verificationCode
-    )}`;
-    QRCode.toDataURL(verifyUrl, {
+    // El QR es autónomo: no apunta a un sitio web ni a localhost.
+    // La verificación se realiza dentro de Certificaciones VE, totalmente offline.
+    const verifyPayload = certification.verificationCode;
+    QRCode.toDataURL(verifyPayload, {
       width: 140,
       margin: 1,
       color: { dark: '#0f2942', light: '#ffffff' },
