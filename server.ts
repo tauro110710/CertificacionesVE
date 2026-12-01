@@ -723,7 +723,9 @@ async function startServer() {
 
     // Validar el contenido antes de consumir un consecutivo: no debe quedar
     // un folio reservado (ni un hueco en la numeración) por una emisión fallida.
-    const issued = recomputeCertificationFinancials(normalizeCertification(req.body as Partial<Certification>, existing));
+    // Emission uses the saved draft as the single source of truth; do not accept
+    // client-side edits or financial overrides at the moment a folio is issued.
+    const issued = recomputeCertificationFinancials(normalizeCertification({}, existing));
     if (!(issued.totalNetUsd > 0 || issued.totalNetVes > 0)) {
       return res.status(400).json({
         error:
