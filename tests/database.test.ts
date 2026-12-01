@@ -200,9 +200,10 @@ test('la bitácora se antepone y queda acotada a 500 registros', () => {
       });
     }
 
-    const final = store.listAudit();
-    assert.equal(final.length, 500);
+    const final = store.listAudit(1000);
+    assert.equal(final.length, inicial + 511);
     assert.equal(final[0].entityId, 'filler-509');
+    assert.equal(store.listAudit().length, 500);
     assert.ok(inicial <= 500);
   } finally {
     store.close();
