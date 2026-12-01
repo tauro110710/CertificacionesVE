@@ -390,12 +390,15 @@ test('emite el folio, lo bloquea y registra la reimpresión', async () => {
   const emitida = await api(`/api/certifications/${certId}/issue`, {
     method: 'POST',
     token,
-    body: {},
+    body: { totalNetUsd: 999999, totalNetVes: 99999999, clientId: 'cliente-externo' },
   });
   assert.equal(emitida.status, 200);
   assert.match(emitida.json.certification.certificateNumber, /^CERT-2026-\d{4}$/);
   assert.equal(emitida.json.certification.status, 'emitida');
   assert.ok(emitida.json.certification.issuedAt);
+  assert.equal(emitida.json.certification.totalNetUsd, 1200);
+  assert.equal(emitida.json.certification.totalNetVes, 48000);
+  assert.equal(emitida.json.certification.clientId, clientId);
 
   const repetida = await api(`/api/certifications/${certId}/issue`, {
     method: 'POST',
