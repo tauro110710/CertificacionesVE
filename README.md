@@ -1,0 +1,47 @@
+# CertificacionesVE
+
+**Aplicación exclusivamente de escritorio Windows.** La aplicación utiliza SQLite local como única fuente de verdad. No hay despliegue web ni servicios cloud para operar.
+
+## Principios
+
+- Operación offline: no requiere conexión a Internet para iniciar, crear/editar expedientes, calcular, emitir, verificar, imprimir, controlar honorarios o guardar.
+- SQLite local es la base autoritativa para clientes, certificaciones, tasas, plantillas, configuración, credenciales y bitácora.
+- Los datos de expedientes no se transmiten a servicios externos. Se retiró la redacción asistida por IA en nube y la sincronización de tasas BCV.
+- Las tasas de cambio se registran manualmente por fecha y fuente, y quedan en SQLite.
+- La interfaz y sus recursos gráficos se empaquetan dentro de Electron. La CI genera un instalador Windows; no publica un artefacto web.
+- Los JSON de versiones antiguas solo se pueden importar como migración inicial. Después de migrar, SQLite es el único origen operativo.
+
+## Datos locales
+
+En Windows, el archivo de base de datos está en la carpeta de datos del usuario de Electron:
+
+`<Electron userData>\\data\\SQLite.sqlite3`
+
+La carpeta `userData` se ubica bajo el perfil local de Windows (AppData/Roaming) y su nombre depende del nombre de la aplicación.
+
+## Respaldar
+
+Desde el panel principal, seleccione **Respaldo SQLite**. La aplicación crea una copia consistente usando SQLite (`VACUUM INTO`) y descarga el archivo `.sqlite3`. Guarde esa copia en un medio seguro, preferiblemente externo o distinto al equipo donde trabaja.
+
+El respaldo contiene datos personales y profesionales: manténgalo bajo acceso controlado. Los respaldos descargados no están cifrados por la aplicación.
+
+## Restauración manual
+
+1. Cierre completamente CertificacionesVE.
+2. Localice el archivo `SQLite.sqlite3` en la carpeta de datos de usuario de Electron.
+3. Copie el archivo actual a un lugar seguro antes de reemplazarlo.
+4. Copie el respaldo elegido a esa carpeta y renómbrelo exactamente como `SQLite.sqlite3`.
+5. Inicie la aplicación. El sistema verifica la integridad SQLite al arrancar.
+
+No intente reemplazar la base mientras la aplicación está abierta.
+
+## Desarrollo y validación
+
+- `npm test`: pruebas automatizadas con SQLite temporal.
+- `npx tsc --noEmit`: validación TypeScript.
+- `npm run build`: compila los recursos de la interfaz que se empaquetan en Electron.
+- `npm run build:server`: empaqueta el backend local.
+- `npm run dist:win`: crea el instalador Windows NSIS.
+- `npm run electron`: compila e inicia la app Electron local.
+
+La aplicación se liga a `127.0.0.1` solamente. La CI verifica pruebas, compilación y paquete de escritorio; no despliega un sitio web.
