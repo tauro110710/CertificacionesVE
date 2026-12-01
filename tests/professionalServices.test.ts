@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { PROFESSIONAL_SERVICES } from '../src/data/professionalServices.ts';
 
-test('catálogo profesional incluye 65 servicios con fichas completas y 9 áreas', () => {
+test('catálogo profesional incluye 75 servicios con fichas completas y 9 áreas', () => {
   assert.equal(PROFESSIONAL_SERVICES.length, 75);
   assert.equal(new Set(PROFESSIONAL_SERVICES.map((service) => service.category)).size, 9);
   assert.equal(new Set(PROFESSIONAL_SERVICES.map((service) => service.id)).size, 75);
