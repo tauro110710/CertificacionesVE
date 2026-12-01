@@ -48,9 +48,9 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
-  build:
-    name: Typecheck, build y artefacto web
-    runs-on: ubuntu-latest
+  instalador:
+    name: Typecheck, build y paquete de escritorio Windows (.exe)
+    runs-on: windows-latest
     needs: test
     steps:
       - name: Checkout
@@ -68,43 +68,8 @@ jobs:
       - name: Verificar tipos
         run: npx tsc --noEmit
 
-      - name: Compilar
-        run: npm run build
-
-      - name: Anexar salida de pruebas al artefacto
-        uses: actions/download-artifact@v4
-        with:
-          name: resultados-pruebas
-          path: dist
-
-      - name: Subir artefacto (dist)
-        uses: actions/upload-artifact@v4
-        with:
-          name: certificaciones-ve-dist
-          path: dist
-          if-no-files-found: error
-          retention-days: 14
-
-  instalador:
-    name: Instalador Windows (.exe)
-    runs-on: windows-latest
-    needs: test
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Setup Node 24
-        uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-
-      - name: Instalar dependencias
-        run: npm ci
-
-      # 1) Interfaz web compilada (dist) y 2) backend Express y SQLite
-      # empaquetados como build/server.cjs para que viajen dentro del instalador.
-      - name: Compilar interfaz y backend
+      # La interfaz y el backend se empaquetan exclusivamente en la aplicación Electron.
+      - name: Compilar aplicación de escritorio
         run: npm run build && npm run build:server
 
       - name: Generar instalador NSIS
