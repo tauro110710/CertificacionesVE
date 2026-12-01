@@ -177,6 +177,8 @@ test('configura el acceso inicial y emite sesión', async () => {
   const backupBytes = new Uint8Array(await backupResponse.arrayBuffer());
   assert.ok(backupBytes.length > 100);
   assert.equal(new TextDecoder().decode(backupBytes.slice(0, 15)), 'SQLite format 3');
+  const afterBackup = await api('/api/bootstrap', { token });
+  assert.ok(afterBackup.json.auditLogs.some((entry: any) => entry.action === 'Respaldo SQLite Generado'));
 });
 
 let clientId = '';
