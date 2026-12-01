@@ -313,6 +313,14 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(parcial.status, 200);
   assert.equal(parcial.json.certification.fee.paymentStatus, 'parcial');
 
+  const sobrepago = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { amountUsd: 61, date: '2026-11-22', method: 'Transferencia Bancaria' },
+  });
+  assert.equal(sobrepago.status, 400);
+  assert.match(String(sobrepago.json.error), /saldo pendiente/i);
+
   const total = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
     token,
