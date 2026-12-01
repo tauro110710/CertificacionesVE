@@ -23,6 +23,9 @@ jobs:
         uses: actions/checkout@v4
 
       # node:sqlite solo está disponible desde Node 22; la app se usa con Node 24.
+      - name: Verificar arquitectura exclusivamente desktop/local
+        run: node tests/desktop-architecture.test.mjs
+
       - name: Setup Node 24
         uses: actions/setup-node@v4
         with:
