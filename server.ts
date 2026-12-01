@@ -430,12 +430,17 @@ async function startServer() {
     }
 
     const displayName = store.getSettings().accountantName || username;
-    store.setAuthAccount({
+    const created = store.createAuthAccountIfAbsent({
       username,
       passwordHash: hashPasswordScrypt(password),
       displayName,
       updatedAt: new Date().toISOString(),
     });
+    if (!created) {
+      return res.status(409).json({
+        error: 'El acceso inicial acaba de ser configurado por otra solicitud. Utilice el formulario de inicio de sesión.',
+      });
+    }
     appendAudit({
       action: 'Acceso Inicial Configurado',
       entityType: 'configuracion',
