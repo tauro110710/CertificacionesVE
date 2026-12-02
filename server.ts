@@ -373,22 +373,16 @@ function recomputeCertificationFinancials(cert: Certification): Certification {
   };
 }
 
-/** Datos mínimos que puede ver cualquiera que valide un folio por QR. */
+/** Datos estrictamente necesarios para validar un folio en la pantalla de consulta. */
 function toPublicCertification(cert: Certification) {
   return {
     id: cert.id,
     certificateNumber: cert.certificateNumber,
-    draftCode: cert.draftCode,
-    verificationCode: cert.verificationCode,
-    type: cert.type,
     status: cert.status,
     issuanceDate: cert.issuanceDate,
-    periodStart: cert.periodStart,
-    periodEnd: cert.periodEnd,
     totalNetUsd: cert.totalNetUsd,
     totalNetVes: cert.totalNetVes,
     reprintCount: cert.reprintCount,
-    issuedAt: cert.issuedAt,
   };
 }
 
@@ -406,8 +400,6 @@ function toPublicClient(client: Client | null) {
   return {
     name: client.name,
     taxId: maskPublicTaxId(client.taxId),
-    personType: client.personType,
-    activity: client.activity,
   };
 }
 
