@@ -6,6 +6,7 @@ on:
       - maintenance/dependency-fixes-safe
     paths:
       - package.json
+      - .github/workflows/verify-minimatch-override.yml
 
 permissions:
   contents: write
