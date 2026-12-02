@@ -80,6 +80,7 @@ export class SqliteStore {
     fs.mkdirSync(path.dirname(this.filePath), { recursive: true });
     this.db = new DatabaseSync(this.filePath);
     this.db.exec('PRAGMA journal_mode = WAL;');
+    this.db.exec('PRAGMA synchronous = FULL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.db.exec('PRAGMA busy_timeout = 5000;');
     this.createSchema();
@@ -88,6 +89,32 @@ export class SqliteStore {
 
   close(): void {
     this.db.close();
+  }
+
+  /** Verificación nativa de integridad SQLite para diagnóstico local. */
+  integrityCheck(): string[] {
+    return (this.db.prepare('PRAGMA integrity_check').all() as Row[]).map((row) =>
+      String(row.integrity_check ?? '')
+    );
+  }
+
+  /** Consolida el WAL para que una copia/backup posterior sea más sencilla. */
+  checkpointWal(): void {
+    this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
+  }
+
+  /** Exporta una copia consistente mediante SQLite, no copiando archivos WAL a mano. */
+  backupTo(destinationPath: string): void {
+    const destination = path.resolve(destinationPath);
+    if (destination === this.filePath) {
+      throw new Error('El respaldo no puede sobrescribir la base de datos activa.');
+    }
+    if (fs.existsSync(destination)) {
+      throw new Error('El archivo de respaldo ya existe; use otro nombre.');
+    }
+    fs.mkdirSync(path.dirname(destination), { recursive: true });
+    const escapedPath = destination.replace(/'/g, "''");
+    this.db.exec(`VACUUM INTO '${escapedPath}'`);
   }
 
   private createSchema(): void {
@@ -344,6 +371,17 @@ export class SqliteStore {
            updated_at = excluded.updated_at`
       )
       .run(account.username, account.passwordHash, account.displayName, account.updatedAt);
+  }
+
+  /** Atomically creates the first account; prevents concurrent setup requests from replacing credentials. */
+  createAuthAccountIfAbsent(account: AuthAccount): boolean {
+    const result = this.db
+      .prepare(
+        `INSERT OR IGNORE INTO auth_account (id, username, password_hash, display_name, updated_at)
+         VALUES (1, ?, ?, ?, ?)`
+      )
+      .run(account.username, account.passwordHash, account.displayName, account.updatedAt);
+    return Number(result.changes) === 1;
   }
 
   // ------------------------------------------------------------- clients
@@ -640,13 +678,8 @@ export class SqliteStore {
       .prepare('SELECT COALESCE(MIN(sort_order), 0) AS min FROM audit_logs')
       .get() as Row;
     this.insertAudit(full, Number(min.min) - 1);
-    this.db
-      .prepare(
-        `DELETE FROM audit_logs WHERE id NOT IN (
-           SELECT id FROM audit_logs ORDER BY sort_order ASC, rowid ASC LIMIT ${AUDIT_LIMIT}
-         )`
-      )
-      .run();
+    // La bitácora es histórica: no se eliminan entradas antiguas. El límite
+    // de lectura solo reduce la carga del panel, nunca la persistencia.
     return full;
   }
 

@@ -26,11 +26,8 @@ export function findRateForDate(rates: ExchangeRate[], targetDate: string): Exch
   const prior = sorted.find((r) => r.date <= targetDate);
   if (prior) return prior;
 
-  // Fallback a la tasa más antigua disponible
-  if (sorted.length > 0) return sorted[sorted.length - 1];
-
-  // Sin tasas registradas no se inventa un valor de cambio: la aplicación debe
-  // mostrar 0 y pedir al contador que sincronice o registre la tasa BCV.
+  // No extrapolar tasas futuras a fechas anteriores al primer registro.
+  // Si no hay tasa aplicable, devolver 0 para requerir una tasa histórica válida.
   return {
     id: 'sin-tasa',
     date: targetDate,
@@ -101,7 +98,7 @@ export function recalculateIncomeItems(
       rateToUse = item.appliedRate > 0 ? item.appliedRate : findRateForDate(rates, item.date).usdToVes;
     }
 
-    const safeRate = rateToUse > 0 ? rateToUse : 1;
+    const safeRate = Number.isFinite(rateToUse) && rateToUse > 0 ? rateToUse : 0;
     const orig = Number(item.originalAmount) || 0;
     const ded = Number(item.deductionAmount) || 0;
 
@@ -117,9 +114,9 @@ export function recalculateIncomeItems(
       dedVes = round2(ded * safeRate);
     } else {
       vesEq = round2(orig);
-      usdEq = round2(orig / safeRate);
+      usdEq = safeRate > 0 ? round2(orig / safeRate) : 0;
       dedVes = round2(ded);
-      dedUsd = round2(ded / safeRate);
+      dedUsd = safeRate > 0 ? round2(ded / safeRate) : 0;
     }
 
     return {

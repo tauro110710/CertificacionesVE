@@ -4,6 +4,7 @@ import {
   BookOpen,
   CheckCircle2,
   ClipboardList,
+  BriefcaseBusiness,
   Clock,
   DollarSign,
   Download,
@@ -47,6 +48,7 @@ import { RatesView, TemplatesView } from './components/RatesAndTemplatesView';
 import { AuditLogView, FeesView, VerifyView } from './components/FeesAndAuditView';
 import { FirmSettingsView } from './components/FirmSettingsView';
 import { LoginView } from './components/LoginView';
+import { ProfessionalServicesView } from './components/ProfessionalServicesView';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -63,10 +65,12 @@ type NavSection =
   | 'plantillas'
   | 'verificar'
   | 'auditoria'
-  | 'configuracion';
+  | 'configuracion'
+  | 'servicios';
 
 const NAV_ITEMS: { id: NavSection; label: string; Icon: React.FC<{ className?: string }> }[] = [
   { id: 'resumen', label: 'Resumen', Icon: LayoutDashboard },
+  { id: 'servicios', label: 'Servicios Profesionales', Icon: BriefcaseBusiness },
   { id: 'certificaciones', label: 'Certificaciones', Icon: FileText },
   { id: 'clientes', label: 'Clientes y Expedientes', Icon: Users },
   { id: 'tasas', label: 'Tasas BCV', Icon: RefreshCw },
@@ -83,8 +87,8 @@ export default function App() {
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [publicVerifyMode, setPublicVerifyMode] = useState(false);
-  const [bcvSyncing, setBcvSyncing] = useState(false);
-  const [bcvNotice, setBcvNotice] = useState<string | null>(null);
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupNotice, setBackupNotice] = useState<string | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -605,25 +609,33 @@ export default function App() {
     );
   };
 
-  const handleSyncBcv = async () => {
-    setBcvSyncing(true);
-    setBcvNotice(null);
+
+  const handleBackupDatabase = async () => {
+    if (!authToken) return;
+    setBackupBusy(true);
+    setBackupNotice(null);
     try {
-      const resp = await authFetch('/api/rates/sync', { method: 'POST' });
-      const data = await resp.json();
-      if (!resp.ok) throw new Error(data.error || 'No se pudo actualizar la tasa BCV.');
-      setDb((prev) =>
-        prev ? { ...prev, rates: data.rates, auditLogs: data.auditLogs || prev.auditLogs } : prev
-      );
-      setBcvNotice(
-        data.rate
-          ? `Tasa BCV ${data.rate.date}: Bs. ${formatRate(data.rate.usdToVes)} por USD.`
-          : 'La tasa BCV ya estaba actualizada.'
-      );
-    } catch (err: unknown) {
-      setBcvNotice(err instanceof Error ? err.message : 'No se pudo consultar la tasa BCV.');
+      const response = await fetch('/api/database/backup', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => ({}));
+        throw new Error(data.error || 'No se pudo crear el respaldo SQLite.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `CertificacionesVE-respaldo-${new Date().toISOString().slice(0, 10)}.sqlite3`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      setBackupNotice('Respaldo SQLite descargado. Guárdelo en un lugar seguro fuera del equipo.');
+    } catch (err) {
+      setBackupNotice(err instanceof Error ? err.message : 'Error al generar el respaldo local.');
     } finally {
-      setBcvSyncing(false);
+      setBackupBusy(false);
     }
   };
 
@@ -706,7 +718,6 @@ export default function App() {
         <CertificationWorkbench
           initialCertification={editingCert.cert}
           isNew={editingCert.isNew}
-          authToken={authToken}
           clients={db.clients}
           rates={db.rates}
           templates={db.templates}
@@ -895,25 +906,7 @@ export default function App() {
           </div>
 
           <div className="flex items-center gap-4 shrink-0">
-            <button
-              type="button"
-              onClick={() => void handleSyncBcv()}
-              disabled={bcvSyncing}
-              title="Consultar la tasa oficial del BCV ahora"
-              className="hidden md:inline-flex items-center gap-2 rounded-md border border-[var(--border-hairline)] px-2.5 py-1.5 text-xs text-slate-500 whitespace-nowrap hover:border-[#C9A34A] hover:text-slate-900 disabled:opacity-60 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-[#C9A34A] ${bcvSyncing ? 'animate-spin' : ''}`} />
-              {latestRate ? (
-                <span>
-                  BCV {latestRate.date}:{' '}
-                  <strong className="font-mono-num text-slate-900">
-                    Bs. {formatRate(latestRate.usdToVes)}
-                  </strong>
-                </span>
-              ) : (
-                <span>Actualizar tasa BCV</span>
-              )}
-            </button>
+
             <button
               type="button"
               onClick={() => startNewCertification('ingresos_personales')}
@@ -953,7 +946,7 @@ export default function App() {
                         <RefreshCw className="h-3.5 w-3.5 text-[#C9A34A]" />
                         {latestRate
                           ? `BCV Bs. ${formatRate(latestRate.usdToVes)} · ${latestRate.date}`
-                          : 'Tasa BCV pendiente de actualizar'}
+                          : 'Tasa BCV pendiente de registrar'}
                       </span>
                       <span className="inline-flex items-center gap-1.5">
                         <Users className="h-3.5 w-3.5 text-[#C9A34A]" />
@@ -971,6 +964,14 @@ export default function App() {
                     </button>
                     <button
                       type="button"
+                      onClick={() => void handleBackupDatabase()}
+                      disabled={backupBusy}
+                      className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 disabled:opacity-50 cursor-pointer"
+                    >
+                      <Download className="h-3.5 w-3.5" /> {backupBusy ? 'Respaldando…' : 'Respaldo SQLite'}
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => setActiveNav('configuracion')}
                       className="inline-flex items-center gap-1.5 rounded-md border border-white/25 px-4 py-2 text-xs font-semibold text-white hover:bg-white/10 transition-colors cursor-pointer"
                     >
@@ -980,9 +981,9 @@ export default function App() {
                 </div>
               </section>
 
-              {bcvNotice && (
-                <p className="text-[11px] text-[var(--brand-gold-ink)] border-l-2 border-[var(--brand-gold)] pl-2">
-                  {bcvNotice}
+              {backupNotice && (
+                <p role="status" className="text-[11px] text-[var(--text-muted)] border-l-2 border-[var(--brand-gold)] pl-2">
+                  {backupNotice}
                 </p>
               )}
 
@@ -1021,15 +1022,7 @@ export default function App() {
                 <div className="ui-card p-5">
                   <div className="flex items-center justify-between gap-2">
                     <p className="ui-eyebrow">Tasa BCV Vigente</p>
-                    <button
-                      type="button"
-                      onClick={() => void handleSyncBcv()}
-                      disabled={bcvSyncing}
-                      title="Actualizar desde el BCV"
-                      className="text-slate-400 hover:text-[#8a6a24] disabled:opacity-60 cursor-pointer"
-                    >
-                      <RefreshCw className={`h-3.5 w-3.5 ${bcvSyncing ? 'animate-spin' : ''}`} />
-                    </button>
+
                   </div>
                   <p className="ui-title font-mono-num text-2xl font-semibold mt-1.5">
                     Bs. {latestRate ? formatRate(latestRate.usdToVes) : '—'}
@@ -1472,9 +1465,6 @@ export default function App() {
               rates={db.rates}
               onSaveRate={handleSaveRate}
               onDeleteRate={handleDeleteRate}
-              onSyncBcv={handleSyncBcv}
-              bcvSyncing={bcvSyncing}
-              bcvNotice={bcvNotice}
             />
           )}
 
@@ -1512,6 +1502,9 @@ export default function App() {
 
           {/* AUDITORÍA */}
           {activeNav === 'auditoria' && <AuditLogView logs={db.auditLogs} />}
+
+          {/* CATÁLOGO DE SERVICIOS PROFESIONALES */}
+          {activeNav === 'servicios' && <ProfessionalServicesView />}
 
           {/* CONFIGURACIÓN */}
           {activeNav === 'configuracion' && (

@@ -2,9 +2,9 @@ import 'dotenv/config';
 import express, { NextFunction, Request, Response } from 'express';
 import path from 'path';
 import crypto from 'crypto';
-import { GoogleGenAI, Type } from '@google/genai';
+import fs from 'fs';
+import os from 'os';
 import { derivePaymentStatus, getStore } from './server/database';
-import { syncBcvRate } from './server/bcv';
 import {
   AuditEntry,
   AuthUser,
@@ -14,10 +14,12 @@ import {
   ConversionRule,
   ExchangeRate,
   FeePayment,
+  PaymentMethod,
   FirmSettings,
   CERTIFICATION_TYPE_LABELS,
   CONVERSION_RULE_LABELS,
 } from './src/types';
+import { recalculateIncomeItems } from './src/utils/calculations';
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -165,8 +167,10 @@ const loginFailures = new Map<
   { count: number; windowStart: number; blockedUntil: number }
 >();
 
-function loginAttemptKey(req: Request, username: string): string {
-  return `${req.ip || 'desconocido'}|${username.trim().toLowerCase()}`;
+function loginAttemptKey(req: Request, _username: string): string {
+  // La limitación es por IP para impedir que el atacante evada el bloqueo
+  // alternando nombres de usuario; el usuario sigue siendo relevante en el log.
+  return `ip|${req.ip || req.socket.remoteAddress || 'desconocido'}`;
 }
 
 function loginBlockRemainingMs(key: string): number {
@@ -212,7 +216,7 @@ function normalizeFee(
   // sin quedar registrado en la bitácora ni poder auditarse.
   const payments = Array.isArray(base?.payments) ? base!.payments : [];
   const agreedAmountUsd = Math.max(0, finiteOr(incoming?.agreedAmountUsd ?? base?.agreedAmountUsd, 0));
-  const rate = summaryRate > 0 ? summaryRate : 1;
+  const rate = summaryRate > 0 ? summaryRate : 0;
   const agreedAmountVes = Math.max(
     0,
     finiteOr(incoming?.agreedAmountVes ?? base?.agreedAmountVes, agreedAmountUsd * rate)
@@ -310,7 +314,7 @@ function normalizeCertification(
     Math.floor(finiteOr(merged.monthsCount, existing?.monthsCount ?? 1))
   );
   merged.appliedSummaryRate =
-    Math.max(0, finiteOr(merged.appliedSummaryRate, existing?.appliedSummaryRate ?? 0)) || 1;
+    Math.max(0, finiteOr(merged.appliedSummaryRate, existing?.appliedSummaryRate ?? 0));
   merged.totalGrossUsd = Math.max(0, finiteOr(merged.totalGrossUsd, existing?.totalGrossUsd ?? 0));
   merged.totalGrossVes = Math.max(0, finiteOr(merged.totalGrossVes, existing?.totalGrossVes ?? 0));
   merged.totalDeductionsUsd = Math.max(
@@ -339,32 +343,63 @@ function normalizeCertification(
   return merged;
 }
 
-/** Datos mínimos que puede ver cualquiera que valide un folio por QR. */
+/** Recomputes derived certification figures server-side using the stored BCV history. */
+function recomputeCertificationFinancials(cert: Certification): Certification {
+  const computed = recalculateIncomeItems(
+    cert.incomeItems.map((item) => ({
+      ...item,
+      originalAmount: Math.max(0, finiteOr(item.originalAmount, 0)),
+      deductionAmount: Math.max(0, finiteOr(item.deductionAmount, 0)),
+    })),
+    cert.conversionRule,
+    store.listRates(),
+    cert.periodEnd,
+    cert.issuanceDate
+  );
+  const months = Math.max(1, Math.floor(finiteOr(cert.monthsCount, 1)));
+  return {
+    ...cert,
+    incomeItems: computed.items,
+    totalGrossUsd: computed.totalGrossUsd,
+    totalGrossVes: computed.totalGrossVes,
+    totalDeductionsUsd: computed.totalDeductionsUsd,
+    totalDeductionsVes: computed.totalDeductionsVes,
+    totalNetUsd: computed.totalNetUsd,
+    totalNetVes: computed.totalNetVes,
+    appliedSummaryRate: computed.appliedSummaryRate,
+    monthlyAverageUsd: Number((computed.totalNetUsd / months).toFixed(2)),
+    monthlyAverageVes: Number((computed.totalNetVes / months).toFixed(2)),
+    fee: normalizeFee(cert.fee, cert.fee, computed.appliedSummaryRate),
+  };
+}
+
+/** Datos estrictamente necesarios para validar un folio en la pantalla de consulta. */
 function toPublicCertification(cert: Certification) {
   return {
     id: cert.id,
     certificateNumber: cert.certificateNumber,
-    draftCode: cert.draftCode,
-    verificationCode: cert.verificationCode,
-    type: cert.type,
     status: cert.status,
     issuanceDate: cert.issuanceDate,
-    periodStart: cert.periodStart,
-    periodEnd: cert.periodEnd,
     totalNetUsd: cert.totalNetUsd,
     totalNetVes: cert.totalNetVes,
     reprintCount: cert.reprintCount,
-    issuedAt: cert.issuedAt,
   };
+}
+
+function maskPublicTaxId(taxId: string): string {
+  const digitCount = (taxId.match(/\d/g) || []).length;
+  let visibleDigits = 0;
+  return taxId.replace(/\d/g, (digit) => {
+    visibleDigits += 1;
+    return visibleDigits > digitCount - 4 ? digit : '•';
+  });
 }
 
 function toPublicClient(client: Client | null) {
   if (!client) return null;
   return {
     name: client.name,
-    taxId: client.taxId,
-    personType: client.personType,
-    activity: client.activity,
+    taxId: maskPublicTaxId(client.taxId),
   };
 }
 
@@ -373,31 +408,27 @@ function appendAudit(entry: Omit<AuditEntry, 'id' | 'timestamp'>): AuditEntry[] 
   return store.listAudit();
 }
 
-/**
- * Actualiza la tasa oficial desde la API pública del BCV. Si no hay internet o
- * la API no responde, se conservan las tasas registradas y la aplicación sigue
- * funcionando sin interrumpir al usuario.
- */
-async function syncRatesFromBcv(force: boolean) {
-  const result = await syncBcvRate(store, { force });
-  if (result.ok && result.updated && result.rate) {
-    appendAudit({
-      action: 'Tasa BCV Actualizada',
-      entityType: 'tasa',
-      entityId: result.rate.id,
-      entityLabel: `${result.rate.date} · Bs. ${result.rate.usdToVes.toFixed(4)}`,
-      actor: store.getSettings().accountantName || 'Sistema',
-      details: `Tasa oficial obtenida automáticamente de la API pública del BCV: Bs. ${result.rate.usdToVes.toFixed(4)} / USD.`,
-    });
-  } else if (!result.ok) {
-    console.warn('[bcv] No se pudo actualizar la tasa automáticamente:', result.error);
-  }
-  return result;
-}
 
 async function startServer() {
+  const integrity = store.integrityCheck();
+  if (integrity.length !== 1 || integrity[0] !== 'ok') {
+    throw new Error(`SQLite local no superó la comprobación de integridad: ${integrity.join('; ')}`);
+  }
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+
+  if (process.env.NODE_ENV === 'production') {
+    app.use((_req, res, next) => {
+      res.setHeader(
+        'Content-Security-Policy',
+        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'"
+      );
+      res.setHeader('X-Content-Type-Options', 'nosniff');
+      res.setHeader('Referrer-Policy', 'no-referrer');
+      res.setHeader('X-Frame-Options', 'DENY');
+      next();
+    });
+  }
 
   // ---------------------------------------------------------------- auth
 
@@ -430,12 +461,17 @@ async function startServer() {
     }
 
     const displayName = store.getSettings().accountantName || username;
-    store.setAuthAccount({
+    const created = store.createAuthAccountIfAbsent({
       username,
       passwordHash: hashPasswordScrypt(password),
       displayName,
       updatedAt: new Date().toISOString(),
     });
+    if (!created) {
+      return res.status(409).json({
+        error: 'El acceso inicial acaba de ser configurado por otra solicitud. Utilice el formulario de inicio de sesión.',
+      });
+    }
     appendAudit({
       action: 'Acceso Inicial Configurado',
       entityType: 'configuracion',
@@ -518,12 +554,41 @@ async function startServer() {
 
   // ----------------------------------------------------------- bootstrap
 
-  app.get('/api/bootstrap', requireAuth, async (_req, res) => {
-    // Intento silencioso y como máximo cada 30 minutos: la tasa vigente queda
-    // al día sin que el contador tenga que registrarla manualmente.
-    await syncRatesFromBcv(false);
+  // La carga de datos es exclusivamente local: SQLite es la fuente de verdad.
+  app.get('/api/bootstrap', requireAuth, (_req, res) => {
     res.json(store.loadForClient());
   });
+  
+  // Descarga una copia SQLite consistente en el mismo equipo, sin enviar datos a la nube.
+  app.get('/api/database/backup', requireAuth, (_req, res) => {
+    const dateTag = new Date().toISOString().slice(0, 10);
+    const downloadName = `CertificacionesVE-respaldo-${dateTag}.sqlite3`;
+    const tempPath = path.join(os.tmpdir(), `certve-backup-${crypto.randomUUID()}.sqlite3`);
+    try {
+      store.backupTo(tempPath);
+      appendAudit({
+        action: 'Respaldo SQLite Generado',
+        entityType: 'configuracion',
+        entityId: 'sqlite-backup',
+        entityLabel: downloadName,
+        actor: store.getSettings().accountantName,
+        details: 'Se generó un respaldo local consistente de la base SQLite.',
+      });
+      res.download(tempPath, downloadName, (err) => {
+        try { fs.rmSync(tempPath, { force: true }); } catch {}
+        if (err && !res.headersSent) {
+          res.status(500).json({ error: 'No se pudo entregar el respaldo SQLite.' });
+        }
+      });
+    } catch (err) {
+      try { fs.rmSync(tempPath, { force: true }); } catch {}
+      console.error('[backup] Error creando respaldo local:', err);
+      res.status(500).json({ error: 'No se pudo generar el respaldo de la base de datos.' });
+    }
+  });
+
+
+
 
   // ------------------------------------------------------------- clients
 
@@ -618,7 +683,7 @@ async function startServer() {
       : now.slice(0, 10);
     const year = issuanceDate.slice(0, 4);
 
-    const cert = normalizeCertification(
+    const cert = recomputeCertificationFinancials(normalizeCertification(
       {
         ...payload,
         id: `cert-${crypto.randomUUID().slice(0, 8)}`,
@@ -626,7 +691,7 @@ async function startServer() {
         status: payload.status === 'en_revision' ? 'en_revision' : 'borrador',
       },
       null
-    );
+    ));
     cert.draftCode = store.nextDraftCode();
     cert.verificationCode = uniqueVerificationCode(year);
     cert.issuedAt = null;
@@ -660,7 +725,7 @@ async function startServer() {
     }
     const dateError = periodDateError(payload, existing);
     if (dateError) return res.status(400).json({ error: dateError });
-    const updated = normalizeCertification(payload, existing);
+    const updated = recomputeCertificationFinancials(normalizeCertification(payload, existing));
     updated.clientId = clientId;
 
     store.updateCertification(updated);
@@ -687,7 +752,9 @@ async function startServer() {
 
     // Validar el contenido antes de consumir un consecutivo: no debe quedar
     // un folio reservado (ni un hueco en la numeración) por una emisión fallida.
-    const issued = normalizeCertification(req.body as Partial<Certification>, existing);
+    // Emission uses the saved draft as the single source of truth; do not accept
+    // client-side edits or financial overrides at the moment a folio is issued.
+    const issued = recomputeCertificationFinancials(normalizeCertification({}, existing));
     if (!(issued.totalNetUsd > 0 || issued.totalNetVes > 0)) {
       return res.status(400).json({
         error:
@@ -849,6 +916,14 @@ async function startServer() {
     const settings = store.getSettings();
 
     if (payload.markExempt) {
+      if (cert.fee.payments.length > 0) {
+        return res.status(409).json({
+          error: 'No se puede exonerar un honorario después de registrar abonos. Revierta o concilie los pagos antes de cambiar el estado.',
+        });
+      }
+      if (cert.fee.paymentStatus === 'exonerado') {
+        return res.status(409).json({ error: 'Este honorario ya está exonerado.' });
+      }
       cert.fee = { ...cert.fee, paymentStatus: 'exonerado' };
       cert.updatedAt = new Date().toISOString();
       store.updateCertification(cert);
@@ -871,18 +946,32 @@ async function startServer() {
     if (!Number.isFinite(amountUsd) || amountUsd <= 0) {
       return res.status(400).json({ error: 'El monto del abono debe ser mayor a cero.' });
     }
-    const paymentDate = isValidIsoDate(payload.date)
-      ? payload.date!
-      : new Date().toISOString().slice(0, 10);
-    const rateUsed = Number(payload.rateUsed || cert.appliedSummaryRate || 1);
+    if (payload.date != null && !isValidIsoDate(payload.date)) {
+      return res.status(400).json({ error: 'La fecha del abono no es válida (AAAA-MM-DD).' });
+    }
+    const paymentDate = payload.date ?? new Date().toISOString().slice(0, 10);
+    const paymentRates = store.listRates();
+    const rateUsed = paymentRates.find((r) => r.date === paymentDate)?.usdToVes
+      ?? paymentRates.filter((r) => r.date <= paymentDate).sort((a, b) => b.date.localeCompare(a.date))[0]?.usdToVes
+      ?? cert.appliedSummaryRate
+      ?? 0;
+    if (!(rateUsed > 0)) {
+      return res.status(400).json({ error: 'No existe una tasa BCV válida para la fecha del pago. Registre o sincronice la tasa antes de continuar.' });
+    }
+    const outstandingUsd = Math.max(0, cert.fee.agreedAmountUsd - cert.fee.payments.reduce((sum, p) => sum + p.amountUsd, 0));
+    if (amountUsd > outstandingUsd + 0.01) {
+      return res.status(400).json({ error: `El abono supera el saldo pendiente (${outstandingUsd.toFixed(2)} USD).` });
+    }
+    const validPaymentMethods: PaymentMethod[] = ['Transferencia Bancaria','Pago Móvil','Zelle','Efectivo USD','Efectivo VES','Otro'];
+    const paymentMethod = validPaymentMethods.includes(payload.method as PaymentMethod) ? payload.method as PaymentMethod : 'Otro';
 
     const payment: FeePayment = {
       id: `pay-${crypto.randomUUID().slice(0, 8)}`,
       date: paymentDate,
       amountUsd,
-      amountVes: Number(payload.amountVes || amountUsd * rateUsed),
-      rateUsed: rateUsed > 0 ? rateUsed : 1,
-      method: payload.method || 'Transferencia Bancaria',
+      amountVes: Number((amountUsd * rateUsed).toFixed(2)),
+      rateUsed,
+      method: paymentMethod,
       reference: String(payload.reference || 'S/N'),
       notes: String(payload.notes || ''),
     };
@@ -921,9 +1010,16 @@ async function startServer() {
     if (!Number.isFinite(agreedUsd) || agreedUsd < 0) {
       return res.status(400).json({ error: 'El monto pactado no es válido.' });
     }
+    const totalPaidUsd = cert.fee.payments.reduce((sum, payment) => sum + payment.amountUsd, 0);
+    if (agreedUsd + 0.01 < totalPaidUsd) {
+      return res.status(400).json({ error: `El honorario pactado no puede ser inferior a los abonos ya registrados (USD ${totalPaidUsd.toFixed(2)}).` });
+    }
     const agreedVes = Number(
       req.body?.agreedAmountVes ?? cert.fee.agreedAmountVes
     );
+    if (!Number.isFinite(agreedVes) || agreedVes < 0) {
+      return res.status(400).json({ error: 'El monto pactado en bolívares no es válido.' });
+    }
     const fee = {
       ...cert.fee,
       agreedAmountUsd: agreedUsd,
@@ -980,19 +1076,6 @@ async function startServer() {
     res.json({ rates: store.listRates(), auditLogs });
   });
 
-  // Actualización manual: consulta la API pública del BCV en el momento.
-  app.post('/api/rates/sync', requireAuth, async (_req, res) => {
-    const result = await syncRatesFromBcv(true);
-    if (!result.ok) {
-      return res.status(503).json({
-        error:
-          'No se pudo consultar la tasa oficial del BCV. Verifique la conexión a internet o registre la tasa manualmente.',
-        detail: result.error,
-        rates: store.listRates(),
-      });
-    }
-    res.json({ ok: true, updated: result.updated, rate: result.rate, rates: store.listRates() });
-  });
 
   app.delete('/api/rates/:id', requireAuth, (req, res) => {
     const rate = store.getRate(req.params.id);
@@ -1132,123 +1215,6 @@ async function startServer() {
     });
   });
 
-  // ------------------------------------------- redacción asistida (Gemini)
-
-  app.post('/api/ai/draft', requireAuth, async (req, res) => {
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey || apiKey === 'MY_GEMINI_API_KEY') {
-      return res.status(503).json({
-        error:
-          'No hay una clave GEMINI_API_KEY configurada en el entorno del servidor. Puede utilizar el compilador de plantilla normativa o configurar la clave en Ajustes > Secrets.',
-      });
-    }
-
-    const { certification, client, settings, tone = 'Formal Bancario', extraInstructions = '' } =
-      req.body as {
-        certification: Certification;
-        client: Client;
-        settings: FirmSettings;
-        tone?: string;
-        extraInstructions?: string;
-      };
-
-    if (!certification || !client) {
-      return res.status(400).json({ error: 'Faltan datos de la certificación o del cliente.' });
-    }
-
-    try {
-      const ai = new GoogleGenAI({
-        apiKey,
-        httpOptions: {
-          headers: {
-            'User-Agent': 'aistudio-build',
-          },
-        },
-      });
-
-      const docsList =
-        certification.supportingDocuments
-          .map(
-            (d) =>
-              `- ${d.docType} (Ref: ${d.referenceNumber || 'S/N'}, Fecha: ${d.issueDate}, Emisor: ${d.issuer}, Monto: ${d.currency} ${d.amount})`
-          )
-          .join('\n') || '- Documentación financiera suministrada por el cliente';
-
-      const prompt = `Eres un Contador Público Colegiado experto en redacción técnica contable (normativa NIEA 4410 / NIER).
-Redacta el cuerpo principal y la cláusula de cierre de una ${CERTIFICATION_TYPE_LABELS[certification.type]} con tono "${tone}".
-
-DATOS DEL CONTADOR Y FIRMA:
-- Contador: ${settings.accountantName}
-- Colegiatura: ${settings.cpcNumber} / ${settings.inpreNumber}
-- Firma: ${settings.firmName}
-- Ciudad: ${certification.city || settings.city}
-
-DATOS DEL CLIENTE:
-- Tipo de persona: ${client.personType === 'juridica' ? 'Persona Jurídica' : 'Persona Natural'}
-- Nombre / Razón Social: ${client.name}
-- Cédula / RIF: ${client.taxId}
-${client.legalRepresentative ? `- Representante Legal: ${client.legalRepresentative} (${client.legalRepId || ''})` : ''}
-- Actividad económica: ${client.activity}
-- Domicilio: ${client.address}
-
-DATOS FINANCIEROS CERTIFICADOS:
-- Destinatario: ${certification.recipient || 'A quien pueda interesar'}
-- Período certificado: del ${certification.periodStart} al ${certification.periodEnd} (${certification.monthsCount} meses)
-- Regla de conversión monetaria aplicada: ${CONVERSION_RULE_LABELS[certification.conversionRule]}
-- Tasa BCV de referencia: Bs. ${certification.appliedSummaryRate.toFixed(4)} / USD
-- Ingreso bruto total: USD ${certification.totalGrossUsd.toFixed(2)} / Bs. ${certification.totalGrossVes.toFixed(2)}
-- Deducciones / Costos: USD ${certification.totalDeductionsUsd.toFixed(2)} / Bs. ${certification.totalDeductionsVes.toFixed(2)}
-- Ingreso neto certificado: USD ${certification.totalNetUsd.toFixed(2)} / Bs. ${certification.totalNetVes.toFixed(2)}
-- Promedio mensual neto: USD ${certification.monthlyAverageUsd.toFixed(2)} / Bs. ${certification.monthlyAverageVes.toFixed(2)}
-- Fecha de emisión: ${certification.issuanceDate}
-
-DOCUMENTOS PROBATORIOS VERIFICADOS:
-${docsList}
-
-${extraInstructions ? `INSTRUCCIONES ADICIONALES DEL CONTADOR:\n${extraInstructions}` : ''}
-
-Reglas estrictas:
-1. Redacta en español jurídico-contable formal, preciso y claro, en 2 o 3 párrafos fluidos para el cuerpo principal (sin markdown, sin asteriscos ni viñetas).
-2. Incluye las cifras exactas tanto en dólares estadounidenses (USD) como su equivalente en Bolívares (Bs.), mencionando la tasa BCV aplicable y los documentos probatorios verificados.
-3. No inventes cifras ni documentos que no estén arriba.
-4. Genera también una cláusula de cierre breve y formal indicando el destinatario, ciudad y fecha de expedición.`;
-
-      const response = await ai.models.generateContent({
-        model: 'gemini-4-hydrogen',
-        contents: prompt,
-        config: {
-          responseMimeType: 'application/json',
-          responseSchema: {
-            type: Type.OBJECT,
-            properties: {
-              draftBodyText: {
-                type: Type.STRING,
-                description: 'Cuerpo principal de la certificación en 2-3 párrafos sin markdown.',
-              },
-              closingClause: {
-                type: Type.STRING,
-                description: 'Cláusula de cierre formal.',
-              },
-            },
-            required: ['draftBodyText', 'closingClause'],
-          },
-        },
-      });
-
-      const text = (response.text ?? '{}').trim();
-      const parsed = JSON.parse(text) as { draftBodyText?: string; closingClause?: string };
-      if (!parsed.draftBodyText) {
-        return res.status(502).json({ error: 'La respuesta del modelo no incluyó texto redactado.' });
-      }
-      res.json({
-        draftBodyText: parsed.draftBodyText,
-        closingClause: parsed.closingClause || certification.closingClause,
-      });
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Error desconocido al invocar Gemini API.';
-      res.status(500).json({ error: `No se pudo generar la redacción asistida: ${message}` });
-    }
-  });
 
   // Cualquier ruta /api desconocida responde JSON y no el index.html del SPA.
   app.use('/api', (_req, res) => {
@@ -1283,11 +1249,10 @@ Reglas estrictas:
     res.status(500).json({ error: 'Error interno del servidor.' });
   });
 
-  app.listen(PORT, '0.0.0.0', () => {
-    console.log(`CERTIFICACIONES VE server running on http://0.0.0.0:${PORT}`);
+  app.listen(PORT, '127.0.0.1', () => {
+    console.log(`CERTIFICACIONES VE desktop-local server running on http://127.0.0.1:${PORT}`);
     console.log(`[db] SQLite local: ${store.filePath}`);
-    // Primer intento al arrancar: deja la tasa vigente lista sin bloquear.
-    void syncRatesFromBcv(false);
+    // El arranque y toda la operación son locales y no realizan conexiones externas.
   });
 }
 

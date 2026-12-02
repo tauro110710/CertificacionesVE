@@ -10,7 +10,6 @@ import {
   Printer,
   RefreshCw,
   Save,
-  Sparkles,
   Trash2,
   XCircle,
   Eye,
@@ -57,7 +56,6 @@ import { CertStatusText, FeeStatusText } from './StatusIndicator';
 interface WorkbenchProps {
   initialCertification: Certification;
   isNew: boolean;
-  authToken: string;
   clients: Client[];
   rates: ExchangeRate[];
   templates: CertificationTemplate[];
@@ -94,7 +92,6 @@ const MONTH_NAMES_ES = [
 export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
   initialCertification,
   isNew: initialIsNew,
-  authToken,
   clients,
   rates,
   templates,
@@ -113,9 +110,6 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
   const [showPreview, setShowPreview] = useState(true);
   const [isEditorFullscreen, setIsEditorFullscreen] = useState(false);
   const [saving, setSaving] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
-  const [aiTone, setAiTone] = useState('Formal Bancario');
-  const [aiInstructions, setAiInstructions] = useState('');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [showAnnulBox, setShowAnnulBox] = useState(false);
   const [annulReason, setAnnulReason] = useState('');
@@ -337,44 +331,6 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
     setFeedback({ type: 'ok', text: `Plantilla "${tpl.name}" compilada con los datos actuales.` });
   };
 
-  const handleAiDraft = async () => {
-    if (!currentClient) return;
-    setAiLoading(true);
-    setFeedback(null);
-    try {
-      const resp = await fetch('/api/ai/draft', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${authToken}`,
-        },
-        body: JSON.stringify({
-          certification: cert,
-          client: currentClient,
-          settings,
-          tone: aiTone,
-          extraInstructions: aiInstructions,
-        }),
-      });
-      const data = await resp.json();
-      if (!resp.ok) {
-        throw new Error(data.error || 'Error al generar redacción asistida.');
-      }
-      setCert((prev) => ({
-        ...prev,
-        draftBodyText: data.draftBodyText,
-        closingClause: data.closingClause || prev.closingClause,
-      }));
-      setFeedback({ type: 'ok', text: 'Redacción asistida generada y aplicada al documento.' });
-    } catch (err: unknown) {
-      setFeedback({
-        type: 'err',
-        text: err instanceof Error ? err.message : 'No se pudo completar la redacción asistida.',
-      });
-    } finally {
-      setAiLoading(false);
-    }
-  };
 
   const handleSave = async (nextStatus?: CertificationStatus) => {
     setSaving(true);
@@ -1348,46 +1304,10 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                       </button>
                     </div>
 
-                    <div className="pt-3 border-t border-[var(--border-hairline)] space-y-3">
-                      <div className="flex flex-wrap items-end gap-3">
-                        <div className="w-48">
-                          <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-                            Tono de Redacción Asistida
-                          </label>
-                          <select
-                            value={aiTone}
-                            onChange={(e) => setAiTone(e.target.value)}
-                            className="ui-input w-full px-3 py-2 text-xs"
-                          >
-                            <option value="Formal Bancario">Formal Bancario</option>
-                            <option value="Consular y Visado">Consular y Visado</option>
-                            <option value="Arrendamiento Inmobiliario">Arrendamiento Inmobiliario</option>
-                            <option value="Crédito Corporativo">Crédito Corporativo</option>
-                            <option value="Uso General / A quien pueda interesar">Uso General</option>
-                          </select>
-                        </div>
-                        <div className="flex-1 min-w-[200px]">
-                          <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
-                            Indicaciones Adicionales (Opcional)
-                          </label>
-                          <input
-                            type="text"
-                            value={aiInstructions}
-                            onChange={(e) => setAiInstructions(e.target.value)}
-                            placeholder="Ej. Destacar estabilidad de ingresos en los últimos 3 meses..."
-                            className="ui-input w-full px-3 py-2 text-xs"
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          disabled={aiLoading}
-                          onClick={handleAiDraft}
-                          className="ui-btn-primary inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold disabled:opacity-50 cursor-pointer"
-                        >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span>{aiLoading ? 'Redactando...' : 'Redacción Asistida'}</span>
-                        </button>
-                      </div>
+                    <div className="pt-3 border-t border-[var(--border-hairline)]">
+                      <p className="text-xs text-[var(--text-muted)]">
+                        La redacción en nube fue retirada. Compile una plantilla local y edite el documento directamente; los datos de clientes y expedientes no se transmiten a servicios externos.
+                      </p>
                     </div>
                   </div>
                 )}

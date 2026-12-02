@@ -87,11 +87,8 @@ test.before(async () => {
       NODE_ENV: 'production',
       ADMIN_PASSCODE: '',
       ADMIN_USERNAME: '',
-      GEMINI_API_KEY: '',
       // Sin respaldo legado: la base de la prueba parte de la semilla del código.
       SQLITE_LEGACY_JSON_PATH: path.join(workDir, 'sin-legado.json'),
-      // Las pruebas no dependen de internet: la sincronización BCV se desactiva.
-      BCV_SYNC_DISABLED: 'true',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -137,6 +134,9 @@ test('protege los endpoints privados y exige configuración inicial válida', as
 
   const tokenInvalido = await api('/api/bootstrap', { token: 'no-es-un-token' });
   assert.equal(tokenInvalido.status, 401);
+
+  const backupSinSesion = await api('/api/database/backup');
+  assert.equal(backupSinSesion.status, 401);
 });
 
 let token = '';
@@ -170,6 +170,18 @@ test('configura el acceso inicial y emite sesión', async () => {
   assert.deepEqual(bootstrap.json.clients, []);
   assert.deepEqual(bootstrap.json.certifications, []);
   assert.deepEqual(bootstrap.json.rates, []);
+
+  const backupResponse = await fetch(`${baseUrl}/api/database/backup`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  assert.equal(backupResponse.status, 200);
+  assert.match(backupResponse.headers.get('content-type') || '', /application\/octet-stream/);
+  assert.match(backupResponse.headers.get('content-disposition') || '', /CertificacionesVE-respaldo/);
+  const backupBytes = new Uint8Array(await backupResponse.arrayBuffer());
+  assert.ok(backupBytes.length > 100);
+  assert.equal(new TextDecoder().decode(backupBytes.slice(0, 15)), 'SQLite format 3');
+  const afterBackup = await api('/api/bootstrap', { token });
+  assert.ok(afterBackup.json.auditLogs.some((entry: any) => entry.action === 'Respaldo SQLite Generado'));
 });
 
 let clientId = '';
@@ -219,9 +231,25 @@ test('crea borradores con consecutivo y código de verificación únicos', async
   const base = {
     clientId,
     issuanceDate: '2026-11-20',
-    totalNetUsd: 1200,
-    totalNetVes: 48000,
-    appliedSummaryRate: 40,
+    totalNetUsd: 999999,
+    totalNetVes: 99999999,
+    appliedSummaryRate: 9999,
+    conversionRule: 'manual',
+    incomeItems: [{
+      id: 'line-1',
+      periodLabel: 'Noviembre 2026',
+      date: '2026-11-20',
+      concept: 'Ingresos de prueba',
+      originalCurrency: 'USD',
+      originalAmount: 1200,
+      appliedRate: 40,
+      rateDate: '2026-11-20',
+      usdEquivalent: 1200,
+      vesEquivalent: 48000,
+      deductionAmount: 0,
+      deductionUsd: 0,
+      deductionVes: 0,
+    }],
     draftBodyText: 'Cuerpo de prueba de la certificación.',
     fee: { agreedAmountUsd: 100, agreedAmountVes: 4000, billingCurrency: 'USD' },
   };
@@ -234,6 +262,9 @@ test('crea borradores con consecutivo y código de verificación únicos', async
   assert.equal(primero.json.certification.certificateNumber, null);
   certId = primero.json.certification.id;
   firstDraftCode = primero.json.certification.draftCode;
+  // Server-side recomputation ignores totals supplied in the payload.
+  assert.equal(primero.json.certification.totalNetUsd, 1200);
+  assert.equal(primero.json.certification.totalNetVes, 48000);
 
   const segundo = await api('/api/certifications', { method: 'POST', token, body: base });
   assert.equal(segundo.status, 201);
@@ -298,12 +329,27 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(pactado.status, 200);
   assert.equal(pactado.json.certification.fee.paymentStatus, 'pendiente');
 
+  const vesNegativo = await api(`/api/certifications/${certId}/fee`, {
+    method: 'PUT',
+    token,
+    body: { agreedAmountVes: -500 },
+  });
+  assert.equal(vesNegativo.status, 400);
+
   const abonoInvalido = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
     token,
     body: { amountUsd: 0 },
   });
   assert.equal(abonoInvalido.status, 400);
+
+  const fechaInvalida = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { amountUsd: 10, date: '2026-99-99', method: 'Zelle' },
+  });
+  assert.equal(fechaInvalida.status, 400);
+  assert.match(String(fechaInvalida.json.error), /fecha del abono/i);
 
   const parcial = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
@@ -313,6 +359,21 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(parcial.status, 200);
   assert.equal(parcial.json.certification.fee.paymentStatus, 'parcial');
 
+  const exonerarTrasAbono = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { markExempt: true },
+  });
+  assert.equal(exonerarTrasAbono.status, 409);
+
+  const sobrepago = await api(`/api/certifications/${certId}/payments`, {
+    method: 'POST',
+    token,
+    body: { amountUsd: 61, date: '2026-11-22', method: 'Transferencia Bancaria' },
+  });
+  assert.equal(sobrepago.status, 400);
+  assert.match(String(sobrepago.json.error), /saldo pendiente/i);
+
   const total = await api(`/api/certifications/${certId}/payments`, {
     method: 'POST',
     token,
@@ -321,6 +382,14 @@ test('recalcula el estado de honorarios a partir de los abonos', async () => {
   assert.equal(total.status, 200);
   assert.equal(total.json.certification.fee.paymentStatus, 'pagado');
   assert.equal(total.json.certification.fee.payments.length, 2);
+
+  // No permitir pactar honorarios por debajo de los pagos ya asentados.
+  const reduccionInvalida = await api(`/api/certifications/${certId}/fee`, {
+    method: 'PUT',
+    token,
+    body: { agreedAmountUsd: 80 },
+  });
+  assert.equal(reduccionInvalida.status, 400);
 
   // Bajar el monto pactado debe devolver el estado a parcial.
   const ampliado = await api(`/api/certifications/${certId}/fee`, {
@@ -342,6 +411,22 @@ test('emite el folio, lo bloquea y registra la reimpresión', async () => {
       totalNetUsd: 500,
       totalNetVes: 20000,
       appliedSummaryRate: 40,
+      conversionRule: 'manual',
+      incomeItems: [{
+        id: 'line-sin-body',
+        periodLabel: 'Noviembre 2026',
+        date: '2026-11-20',
+        concept: 'Ingreso de prueba',
+        originalCurrency: 'USD',
+        originalAmount: 500,
+        appliedRate: 40,
+        rateDate: '2026-11-20',
+        usdEquivalent: 500,
+        vesEquivalent: 20000,
+        deductionAmount: 0,
+        deductionUsd: 0,
+        deductionVes: 0,
+      }],
       draftBodyText: '   ',
       fee: { agreedAmountUsd: 50 },
     },
@@ -363,12 +448,15 @@ test('emite el folio, lo bloquea y registra la reimpresión', async () => {
   const emitida = await api(`/api/certifications/${certId}/issue`, {
     method: 'POST',
     token,
-    body: {},
+    body: { totalNetUsd: 999999, totalNetVes: 99999999, clientId: 'cliente-externo' },
   });
   assert.equal(emitida.status, 200);
   assert.match(emitida.json.certification.certificateNumber, /^CERT-2026-\d{4}$/);
   assert.equal(emitida.json.certification.status, 'emitida');
   assert.ok(emitida.json.certification.issuedAt);
+  assert.equal(emitida.json.certification.totalNetUsd, 1200);
+  assert.equal(emitida.json.certification.totalNetVes, 48000);
+  assert.equal(emitida.json.certification.clientId, clientId);
 
   const repetida = await api(`/api/certifications/${certId}/issue`, {
     method: 'POST',
@@ -404,7 +492,13 @@ test('la verificación pública muestra el folio sin datos internos', async () =
   assert.equal(porFolio.status, 200);
   assert.equal(porFolio.json.valid, true);
   assert.equal(porFolio.json.certification.certificateNumber, certificacion.certificateNumber);
-  assert.equal(porFolio.json.client.taxId, 'V-12.345.678');
+  assert.equal(porFolio.json.client.taxId, 'V-••.••5.678');
+  assert.notEqual(porFolio.json.client.taxId, 'V-12.345.678');
+  assert.deepEqual(Object.keys(porFolio.json.client).sort(), ['name', 'taxId']);
+  assert.deepEqual(
+    Object.keys(porFolio.json.certification).sort(),
+    ['certificateNumber', 'id', 'issuanceDate', 'reprintCount', 'status', 'totalNetUsd', 'totalNetVes'].sort()
+  );
 
   for (const interno of [
     'fee',
@@ -589,7 +683,7 @@ test('limita los intentos de acceso fallidos', async () => {
   for (let intento = 0; intento < 9; intento += 1) {
     ultimo = await api('/api/auth/login', {
       method: 'POST',
-      body: { username: 'atacante', password: `intento-${intento}` },
+      body: { username: `atacante-${intento % 3}`, password: `intento-${intento}` },
     });
   }
   assert.equal(ultimo.status, 429);
