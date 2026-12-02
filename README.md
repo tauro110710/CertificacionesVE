@@ -45,3 +45,15 @@ No intente reemplazar la base mientras la aplicación está abierta.
 - `npm run electron`: compila e inicia la app Electron local.
 
 La aplicación se liga a `127.0.0.1` solamente. La CI verifica pruebas, compilación y paquete de escritorio; no despliega un sitio web.
+
+
+## Licenciamiento (v1.1.0)
+
+- La primera activación o inicio de prueba requiere conexión a Internet y se valida con CRM-SICOVEN.
+- Cada instalación conserva un identificador local estable en SQLite; el CRM registra una única prueba de 48 horas por identificador.
+- El token de prueba está firmado digitalmente y se valida localmente. La aplicación puede trabajar sin conexión durante el período de prueba ya iniciado.
+- Al vencer la prueba, las funciones privadas quedan bloqueadas y se solicita activar una licencia.
+- La licencia comercial vigente es **Vitalicio · 1 equipo · US$50 pago único**. El CRM limita las activaciones según el plan y entrega un token firmado para uso offline permanente.
+- El acceso público a la verificación de folios se mantiene disponible sin licencia.
+- No se realizan cobros automáticos al terminar la prueba.
+- Los datos del despacho y expedientes permanecen en SQLite local; solo se envía al CRM el identificador seudonimizado de instalación y la clave de licencia al activar.
