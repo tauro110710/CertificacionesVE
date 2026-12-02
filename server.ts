@@ -558,7 +558,7 @@ async function startServer() {
           licenseKey,
           productCode: LICENSE_PRODUCT_CODE,
           installationId: state.installationId,
-          deviceLabel: os.hostname(),
+          deviceLabel: 'Equipo Windows',
         }),
         signal: AbortSignal.timeout(15000),
       });
