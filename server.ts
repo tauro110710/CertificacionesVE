@@ -74,12 +74,18 @@ function getLicenseState() {
 
   const trialPayload = verifyLicenseToken(store.getMeta('license_trial_token'));
   const expectedHash = crypto.createHash('sha256').update('CERTIFICACIONESVE_TRIAL_V1:').update(installationId).digest('hex');
+  const now = Date.now();
+  const lastSeen = Number(store.getMeta('license_last_seen_at') || 0);
+  if (trialPayload && lastSeen > 0 && now + 120000 < lastSeen) {
+    return { allowed: false, mode: 'expired' as const, expiresAt: trialPayload.expiresAt || null, installationId };
+  }
+  if (trialPayload && now >= lastSeen) store.setMeta('license_last_seen_at', String(now));
   if (
     trialPayload &&
     trialPayload.type === 'trial' &&
     trialPayload.installationHash === expectedHash &&
     typeof trialPayload.expiresAt === 'string' &&
-    Date.parse(trialPayload.expiresAt) > Date.now()
+    Date.parse(trialPayload.expiresAt) > now
   ) {
     return {
       allowed: true,
@@ -577,6 +583,25 @@ async function startServer() {
     } catch {
       return res.status(503).json({ error: 'No se pudo conectar con el servidor para activar la licencia.' });
     }
+  });
+
+  // El servidor local bloquea todas las funciones privadas cuando no hay
+  // licencia válida; la consulta pública de folios permanece disponible.
+  app.use('/api', (req, res, next) => {
+    if (
+      req.path.startsWith('/license/') ||
+      req.path.startsWith('/verify/')
+    ) return next();
+    const state = getLicenseState();
+    if (!state.allowed) {
+      return res.status(423).json({
+        error: state.mode === 'expired'
+          ? 'La prueba gratuita terminó o se detectó un cambio del reloj. Activa una licencia para continuar.'
+          : 'Activa una prueba gratuita o una licencia para utilizar Certificaciones VE.',
+        code: 'LICENSE_REQUIRED',
+      });
+    }
+    next();
   });
 
   // ---------------------------------------------------------------- auth
