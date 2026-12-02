@@ -29,7 +29,7 @@ const SESSION_SECRET =
   (process.env.SESSION_SECRET || '').trim() || store.getOrCreateSecret('session_secret');
 
 const LICENSE_PRODUCT_CODE = 'CERTIFICACIONESVE_DESKTOP';
-const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://crm-sicoven.vercel.app').replace(/\/+$/, '');
+const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://efasfreelancer.vercel.app').replace(/\/+$/, '');
 
 function getLicenseState() {
   const installationId = store.getOrCreateSecret('license_installation_id');
