@@ -27,6 +27,75 @@ const store = getStore();
 const SESSION_SECRET =
   (process.env.SESSION_SECRET || '').trim() || store.getOrCreateSecret('session_secret');
 
+const LICENSE_PRODUCT_CODE = 'CERTIFICACIONESVE_DESKTOP';
+const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://crm-sicoven.vercel.app').replace(/\\/+$/, '');
+const LICENSE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAkNC8TZ9SDh7yrqoVw2uxPXfTHxY91g5yv1q3OCRM6oE=
+-----END PUBLIC KEY-----`;
+
+type LicensePayload = {
+  v: number;
+  type?: string;
+  productCode: string;
+  installationId?: string;
+  installationHash?: string;
+  expiresAt?: string;
+  offlineUntil?: string | null;
+  perpetualOffline?: boolean;
+};
+
+function verifyLicenseToken(token: string | null): LicensePayload | null {
+  if (!token) return null;
+  const parts = token.split('.');
+  if (parts.length !== 2) return null;
+  try {
+    const payloadBytes = Buffer.from(parts[0], 'base64url');
+    const signature = Buffer.from(parts[1], 'base64url');
+    if (!crypto.verify(null, payloadBytes, crypto.createPublicKey(LICENSE_PUBLIC_KEY), signature)) return null;
+    const payload = JSON.parse(payloadBytes.toString('utf8')) as LicensePayload;
+    if (payload.v !== 1 || payload.productCode !== LICENSE_PRODUCT_CODE) return null;
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+function getLicenseState() {
+  const installationId = store.getOrCreateSecret('license_installation_id');
+  const licensePayload = verifyLicenseToken(store.getMeta('license_paid_token'));
+  if (
+    licensePayload &&
+    licensePayload.installationId === installationId &&
+    licensePayload.perpetualOffline === true &&
+    (!licensePayload.expiresAt || Date.parse(licensePayload.expiresAt) > Date.now())
+  ) {
+    return { allowed: true, mode: 'licensed' as const, expiresAt: null, installationId };
+  }
+
+  const trialPayload = verifyLicenseToken(store.getMeta('license_trial_token'));
+  const expectedHash = crypto.createHash('sha256').update('CERTIFICACIONESVE_TRIAL_V1:').update(installationId).digest('hex');
+  if (
+    trialPayload &&
+    trialPayload.type === 'trial' &&
+    trialPayload.installationHash === expectedHash &&
+    typeof trialPayload.expiresAt === 'string' &&
+    Date.parse(trialPayload.expiresAt) > Date.now()
+  ) {
+    return {
+      allowed: true,
+      mode: 'trial' as const,
+      expiresAt: trialPayload.expiresAt,
+      installationId,
+    };
+  }
+  return {
+    allowed: false,
+    mode: trialPayload ? 'expired' as const : 'none' as const,
+    expiresAt: trialPayload?.expiresAt || null,
+    installationId,
+  };
+}
+
 function generateVerificationCode(year: string): string {
   const hex1 = crypto.randomBytes(2).toString('hex').toUpperCase();
   const hex2 = crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -429,6 +498,86 @@ async function startServer() {
       next();
     });
   }
+
+
+  // --------------------------------------------- licenciamiento y prueba
+  app.get('/api/license/status', (_req, res) => {
+    const state = getLicenseState();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      allowed: state.allowed,
+      mode: state.mode,
+      expiresAt: state.expiresAt,
+      remainingMs: state.expiresAt ? Math.max(0, Date.parse(state.expiresAt) - Date.now()) : null,
+    });
+  });
+
+  app.post('/api/license/trial', async (_req, res) => {
+    const current = getLicenseState();
+    if (current.allowed) return res.json({ ok: true, ...current });
+    if (store.getMeta('license_trial_token')) {
+      return res.status(409).json({ error: 'La prueba de 48 horas de este equipo ya fue utilizada o venció.' });
+    }
+    try {
+      const response = await fetch(`${LICENSE_API_BASE}/api/product-trials`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ productCode: LICENSE_PRODUCT_CODE, installationId: current.installationId }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json() as { token?: string; error?: string };
+      if (!response.ok || !data.token) {
+        return res.status(response.status || 503).json({ error: data.error || 'No se pudo iniciar la prueba.' });
+      }
+      const payload = verifyLicenseToken(data.token);
+      const expectedHash = crypto.createHash('sha256').update('CERTIFICACIONESVE_TRIAL_V1:').update(current.installationId).digest('hex');
+      if (!payload || payload.type !== 'trial' || payload.installationHash !== expectedHash) {
+        return res.status(502).json({ error: 'El servidor de licencias devolvió una prueba no válida.' });
+      }
+      store.setMeta('license_trial_token', data.token);
+      return res.status(201).json({ ok: true, ...getLicenseState() });
+    } catch {
+      return res.status(503).json({ error: 'Se requiere conexión a Internet para iniciar la prueba gratuita.' });
+    }
+  });
+
+  app.post('/api/license/activate', async (req, res) => {
+    const licenseKey = typeof req.body?.licenseKey === 'string' ? req.body.licenseKey.trim() : '';
+    if (!licenseKey || licenseKey.length > 120) {
+      return res.status(400).json({ error: 'Introduce la clave de licencia recibida después de aprobar el pago.' });
+    }
+    const state = getLicenseState();
+    try {
+      const response = await fetch(`${LICENSE_API_BASE}/api/activations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({
+          licenseKey,
+          productCode: LICENSE_PRODUCT_CODE,
+          installationId: state.installationId,
+          deviceLabel: os.hostname(),
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json() as { offlineToken?: string; error?: string };
+      if (!response.ok || !data.offlineToken) {
+        return res.status(response.status || 503).json({ error: data.error || 'No se pudo activar la licencia.' });
+      }
+      const payload = verifyLicenseToken(data.offlineToken);
+      if (
+        !payload ||
+        payload.installationId !== state.installationId ||
+        payload.perpetualOffline !== true
+      ) {
+        return res.status(502).json({ error: 'La licencia recibida no superó la verificación criptográfica.' });
+      }
+      store.setMeta('license_paid_token', data.offlineToken);
+      store.setMeta('license_trial_token', '');
+      return res.json({ ok: true, ...getLicenseState() });
+    } catch {
+      return res.status(503).json({ error: 'No se pudo conectar con el servidor para activar la licencia.' });
+    }
+  });
 
   // ---------------------------------------------------------------- auth
 
