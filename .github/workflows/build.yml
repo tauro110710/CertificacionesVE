@@ -52,20 +52,21 @@ jobs:
           npm audit --json > npm-audit.json || true
           node -e "const a=require('./npm-audit.json'); console.log(JSON.stringify(a.metadata?.vulnerabilities ?? {}, null, 2))"
 
-      # Simulación para conocer el alcance de una corrección; no escribe package.json/lock.
+      # npm puede emitir texto aunque se solicite --json; conservar la salida sin
+      # asumir un formato ni permitir que el diagnóstico bloquee el instalador.
       - name: Simular correcciones npm sin modificar dependencias
         shell: bash
         run: |
-          npm audit fix --dry-run --json > npm-audit-plan.json || true
-          node -e "const a=require('./npm-audit-plan.json'); console.log(JSON.stringify({added:a.added,removed:a.removed,changed:a.changed,audit:a.audit?.metadata?.vulnerabilities}, null, 2))"
+          npm audit fix --dry-run --verbose > npm-audit-plan.txt 2>&1 || true
           npm ls tar minimatch electron-builder --all > dependency-tree.txt 2>&1 || true
+          echo "Simulación capturada en texto; package.json y package-lock.json no se modifican."
 
       - name: Subir plan y árbol de dependencias
         uses: actions/upload-artifact@v4
         with:
           name: plan-correccion-dependencias
           path: |
-            npm-audit-plan.json
+            npm-audit-plan.txt
             dependency-tree.txt
           if-no-files-found: error
           retention-days: 14
