@@ -494,6 +494,11 @@ test('la verificación pública muestra el folio sin datos internos', async () =
   assert.equal(porFolio.json.certification.certificateNumber, certificacion.certificateNumber);
   assert.equal(porFolio.json.client.taxId, 'V-••.••5.678');
   assert.notEqual(porFolio.json.client.taxId, 'V-12.345.678');
+  assert.deepEqual(Object.keys(porFolio.json.client).sort(), ['name', 'taxId']);
+  assert.deepEqual(
+    Object.keys(porFolio.json.certification).sort(),
+    ['certificateNumber', 'id', 'issuanceDate', 'reprintCount', 'status', 'totalNetUsd', 'totalNetVes'].sort()
+  );
 
   for (const interno of [
     'fee',
