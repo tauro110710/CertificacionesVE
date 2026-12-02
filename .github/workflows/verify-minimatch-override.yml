@@ -1,0 +1,75 @@
+name: Verificar override de minimatch 11
+
+on:
+  push:
+    branches:
+      - maintenance/dependency-fixes-safe
+    paths:
+      - package.json
+
+permissions:
+  contents: write
+
+jobs:
+  validar-y-actualizar-lock:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - name: Configurar Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Regenerar package-lock con minimatch parcheado
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Instalar desde lockfile
+        run: npm ci
+
+      - name: Confirmar versiones de minimatch
+        run: npm ls minimatch --all
+
+      - name: Ejecutar pruebas
+        run: npm test
+
+      - name: Verificar TypeScript
+        run: npm run lint
+
+      - name: Compilar aplicación
+        run: npm run build
+
+      - name: Generar instalador NSIS x64
+        run: npm run dist:win
+
+      - name: Resumen de auditoría
+        shell: pwsh
+        run: |
+          npm audit --json | Out-File -Encoding utf8 audit.json
+          $audit = Get-Content audit.json -Raw | ConvertFrom-Json
+          $v = $audit.metadata.vulnerabilities
+          Write-Host "Vulnerabilidades: critical=$($v.critical), high=$($v.high), moderate=$($v.moderate), low=$($v.low)"
+
+      - name: Guardar instalador de prueba
+        uses: actions/upload-artifact@v4
+        with:
+          name: CertificacionesVE-minimatch11-NSIS
+          path: release/CertificacionesVE-Setup-1.0.0.exe
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Publicar package-lock actualizado en la rama
+        shell: pwsh
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git diff --cached --quiet
+          if ($LASTEXITCODE -ne 0) {
+            git commit -m "chore: actualizar lockfile con minimatch 11"
+            git push origin "HEAD:$env:GITHUB_REF_NAME"
+          }
