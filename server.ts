@@ -20,6 +20,7 @@ import {
   CONVERSION_RULE_LABELS,
 } from './src/types';
 import { recalculateIncomeItems } from './src/utils/calculations';
+import { trialInstallationHash, verifyLicenseToken } from './server/licensing';
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -28,37 +29,7 @@ const SESSION_SECRET =
   (process.env.SESSION_SECRET || '').trim() || store.getOrCreateSecret('session_secret');
 
 const LICENSE_PRODUCT_CODE = 'CERTIFICACIONESVE_DESKTOP';
-const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://crm-sicoven.vercel.app').replace(/\\/+$/, '');
-const LICENSE_PUBLIC_KEY = `-----BEGIN PUBLIC KEY-----
-MCowBQYDK2VwAyEAkNC8TZ9SDh7yrqoVw2uxPXfTHxY91g5yv1q3OCRM6oE=
------END PUBLIC KEY-----`;
-
-type LicensePayload = {
-  v: number;
-  type?: string;
-  productCode: string;
-  installationId?: string;
-  installationHash?: string;
-  expiresAt?: string;
-  offlineUntil?: string | null;
-  perpetualOffline?: boolean;
-};
-
-function verifyLicenseToken(token: string | null): LicensePayload | null {
-  if (!token) return null;
-  const parts = token.split('.');
-  if (parts.length !== 2) return null;
-  try {
-    const payloadBytes = Buffer.from(parts[0], 'base64url');
-    const signature = Buffer.from(parts[1], 'base64url');
-    if (!crypto.verify(null, payloadBytes, crypto.createPublicKey(LICENSE_PUBLIC_KEY), signature)) return null;
-    const payload = JSON.parse(payloadBytes.toString('utf8')) as LicensePayload;
-    if (payload.v !== 1 || payload.productCode !== LICENSE_PRODUCT_CODE) return null;
-    return payload;
-  } catch {
-    return null;
-  }
-}
+const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://crm-sicoven.vercel.app').replace(/\/+$/, '');
 
 function getLicenseState() {
   const installationId = store.getOrCreateSecret('license_installation_id');
@@ -73,7 +44,7 @@ function getLicenseState() {
   }
 
   const trialPayload = verifyLicenseToken(store.getMeta('license_trial_token'));
-  const expectedHash = crypto.createHash('sha256').update('CERTIFICACIONESVE_TRIAL_V1:').update(installationId).digest('hex');
+  const expectedHash = trialInstallationHash(installationId);
   const now = Date.now();
   const lastSeen = Number(store.getMeta('license_last_seen_at') || 0);
   if (trialPayload && lastSeen > 0 && now + 120000 < lastSeen) {
