@@ -50,6 +50,7 @@ import { FirmSettingsView } from './components/FirmSettingsView';
 import { LoginView } from './components/LoginView';
 import { ProfessionalServicesView } from './components/ProfessionalServicesView';
 import { LicenseGate } from './components/LicenseGate';
+import { TrialBanner } from './components/TrialBanner';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -163,6 +164,20 @@ export default function App() {
         setLoading(false);
       });
   }, []);
+
+  useEffect(() => {
+    if (!licenseStatus?.allowed || licenseStatus.mode !== 'trial') return;
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/license/status', { cache: 'no-store' });
+        if (response.ok) setLicenseStatus(await response.json());
+      } catch {
+        // El servidor local conserva la última licencia firmada y permite operar offline.
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    return () => window.clearInterval(timer);
+  }, [licenseStatus?.allowed, licenseStatus?.mode]);
 
   const authFetch = useCallback(
     async (url: string, init: RequestInit = {}) => {
@@ -755,6 +770,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-main)] flex relative">
+      {licenseStatus?.mode === 'trial' && licenseStatus.expiresAt && (
+        <TrialBanner expiresAt={licenseStatus.expiresAt} />
+      )}
       {/* Fondo de agua institucional: Bandera de Venezuela (8 estrellas) + Escudo Oficial FCCPV */}
       <div
         aria-hidden="true"
