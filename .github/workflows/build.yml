@@ -45,6 +45,21 @@ jobs:
           set -o pipefail
           npm test 2>&1 | tee test-output.txt
 
+      # Informe reproducible de vulnerabilidades; no modifica el lockfile.
+      - name: Auditar dependencias sin aplicar cambios
+        shell: bash
+        run: |
+          npm audit --json > npm-audit.json || true
+          node -e "const a=require('./npm-audit.json'); console.log(JSON.stringify(a.metadata?.vulnerabilities ?? {}, null, 2))"
+
+      - name: Subir informe de auditoría npm
+        uses: actions/upload-artifact@v4
+        with:
+          name: auditoria-dependencias-npm
+          path: npm-audit.json
+          if-no-files-found: error
+          retention-days: 14
+
       # Se sube como artefacto propio; el job de build lo copia dentro de dist
       # para que quede junto al artefacto publicado.
       - name: Subir salida de pruebas
