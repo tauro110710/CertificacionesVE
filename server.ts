@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
+import { execFileSync } from 'node:child_process';
 import { derivePaymentStatus, getStore } from './server/database';
 import {
   AuditEntry,
@@ -31,8 +32,33 @@ const SESSION_SECRET =
 const LICENSE_PRODUCT_CODE = 'CERTIFICACIONESVE_DESKTOP';
 const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://efasfreelancer.vercel.app').replace(/\/+$/, '');
 
+function getInstallationId(): string {
+  // Windows MachineGuid mantiene el mismo identificador al reinstalar la app.
+  // Solo se transmite su hash SHA-256; el valor original nunca sale del equipo.
+  if (process.platform === 'win32') {
+    try {
+      const output = execFileSync('reg', [
+        'query',
+        'HKLM\\\\SOFTWARE\\\\Microsoft\\\\Cryptography',
+        '/v',
+        'MachineGuid',
+      ], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
+      const match = output.match(/MachineGuid\\s+REG_SZ\\s+([^\\r\\n]+)/i);
+      if (match?.[1]?.trim()) {
+        return crypto.createHash('sha256')
+          .update('CERTIFICACIONESVE_DEVICE_V1:')
+          .update(match[1].trim())
+          .digest('hex');
+      }
+    } catch {
+      // Sistemas restringidos: se conserva el identificador aleatorio persistido en SQLite.
+    }
+  }
+  return store.getOrCreateSecret('license_installation_id');
+}
+
 function getLicenseState() {
-  const installationId = store.getOrCreateSecret('license_installation_id');
+  const installationId = getInstallationId();
   const licensePayload = verifyLicenseToken(store.getMeta('license_paid_token'));
   if (
     licensePayload &&
