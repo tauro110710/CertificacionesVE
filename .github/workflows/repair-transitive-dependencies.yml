@@ -28,6 +28,7 @@ jobs:
 
       - name: Aplicar solo correcciones compatibles
         run: npm audit fix --no-fund
+        continue-on-error: true
 
       - name: Registrar auditoría residual
         shell: pwsh
