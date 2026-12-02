@@ -4,6 +4,7 @@ import path from 'path';
 import crypto from 'crypto';
 import fs from 'fs';
 import os from 'os';
+import { execFileSync } from 'node:child_process';
 import { derivePaymentStatus, getStore } from './server/database';
 import {
   AuditEntry,
@@ -20,12 +21,83 @@ import {
   CONVERSION_RULE_LABELS,
 } from './src/types';
 import { recalculateIncomeItems } from './src/utils/calculations';
+import { trialInstallationHash, verifyLicenseToken } from './server/licensing';
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
 const store = getStore();
 const SESSION_SECRET =
   (process.env.SESSION_SECRET || '').trim() || store.getOrCreateSecret('session_secret');
+
+const LICENSE_PRODUCT_CODE = 'CERTIFICACIONESVE_DESKTOP';
+const LICENSE_API_BASE = (process.env.CERTIFICACIONESVE_LICENSE_API_URL || 'https://efasfreelancer.vercel.app').replace(/\/+$/, '');
+
+function getInstallationId(): string {
+  // Windows MachineGuid mantiene el mismo identificador al reinstalar la app.
+  // Solo se transmite su hash SHA-256; el valor original nunca sale del equipo.
+  if (process.platform === 'win32') {
+    try {
+      const output = execFileSync('reg', [
+        'query',
+        'HKLM\\SOFTWARE\\Microsoft\\Cryptography',
+        '/v',
+        'MachineGuid',
+      ], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
+      const match = output.match(/MachineGuid\s+REG_SZ\s+([^\r\n]+)/i);
+      if (match?.[1]?.trim()) {
+        return crypto.createHash('sha256')
+          .update('CERTIFICACIONESVE_DEVICE_V1:')
+          .update(match[1].trim())
+          .digest('hex');
+      }
+    } catch {
+      // Sistemas restringidos: se conserva el identificador aleatorio persistido en SQLite.
+    }
+  }
+  return store.getOrCreateSecret('license_installation_id');
+}
+
+function getLicenseState() {
+  const installationId = getInstallationId();
+  const licensePayload = verifyLicenseToken(store.getMeta('license_paid_token'));
+  if (
+    licensePayload &&
+    licensePayload.installationId === installationId &&
+    licensePayload.perpetualOffline === true &&
+    (!licensePayload.expiresAt || Date.parse(licensePayload.expiresAt) > Date.now())
+  ) {
+    return { allowed: true, mode: 'licensed' as const, expiresAt: null, installationId };
+  }
+
+  const trialPayload = verifyLicenseToken(store.getMeta('license_trial_token'));
+  const expectedHash = trialInstallationHash(installationId);
+  const now = Date.now();
+  const lastSeen = Number(store.getMeta('license_last_seen_at') || 0);
+  if (trialPayload && lastSeen > 0 && now + 120000 < lastSeen) {
+    return { allowed: false, mode: 'expired' as const, expiresAt: trialPayload.expiresAt || null, installationId };
+  }
+  if (trialPayload && now >= lastSeen) store.setMeta('license_last_seen_at', String(now));
+  if (
+    trialPayload &&
+    trialPayload.type === 'trial' &&
+    trialPayload.installationHash === expectedHash &&
+    typeof trialPayload.expiresAt === 'string' &&
+    Date.parse(trialPayload.expiresAt) > now
+  ) {
+    return {
+      allowed: true,
+      mode: 'trial' as const,
+      expiresAt: trialPayload.expiresAt,
+      installationId,
+    };
+  }
+  return {
+    allowed: false,
+    mode: trialPayload ? 'expired' as const : 'none' as const,
+    expiresAt: trialPayload?.expiresAt || null,
+    installationId,
+  };
+}
 
 function generateVerificationCode(year: string): string {
   const hex1 = crypto.randomBytes(2).toString('hex').toUpperCase();
@@ -429,6 +501,105 @@ async function startServer() {
       next();
     });
   }
+
+
+  // --------------------------------------------- licenciamiento y prueba
+  app.get('/api/license/status', (_req, res) => {
+    const state = getLicenseState();
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      allowed: state.allowed,
+      mode: state.mode,
+      expiresAt: state.expiresAt,
+      remainingMs: state.expiresAt ? Math.max(0, Date.parse(state.expiresAt) - Date.now()) : null,
+    });
+  });
+
+  app.post('/api/license/trial', async (_req, res) => {
+    const current = getLicenseState();
+    if (current.allowed) return res.json({ ok: true, ...current });
+    if (store.getMeta('license_trial_token')) {
+      return res.status(409).json({ error: 'La prueba de 48 horas de este equipo ya fue utilizada o venció.' });
+    }
+    try {
+      const response = await fetch(`${LICENSE_API_BASE}/api/product-trials`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ productCode: LICENSE_PRODUCT_CODE, installationId: current.installationId }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json() as { token?: string; error?: string };
+      if (!response.ok || !data.token) {
+        return res.status(response.status || 503).json({ error: data.error || 'No se pudo iniciar la prueba.' });
+      }
+      const payload = verifyLicenseToken(data.token);
+      const expectedHash = crypto.createHash('sha256').update('CERTIFICACIONESVE_TRIAL_V1:').update(current.installationId).digest('hex');
+      if (!payload || payload.type !== 'trial' || payload.installationHash !== expectedHash) {
+        return res.status(502).json({ error: 'El servidor de licencias devolvió una prueba no válida.' });
+      }
+      store.setMeta('license_trial_token', data.token);
+      return res.status(201).json({ ok: true, ...getLicenseState() });
+    } catch {
+      return res.status(503).json({ error: 'Se requiere conexión a Internet para iniciar la prueba gratuita.' });
+    }
+  });
+
+  app.post('/api/license/activate', async (req, res) => {
+    const licenseKey = typeof req.body?.licenseKey === 'string' ? req.body.licenseKey.trim() : '';
+    if (!licenseKey || licenseKey.length > 120) {
+      return res.status(400).json({ error: 'Introduce la clave de licencia recibida después de aprobar el pago.' });
+    }
+    const state = getLicenseState();
+    try {
+      const response = await fetch(`${LICENSE_API_BASE}/api/activations`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({
+          licenseKey,
+          productCode: LICENSE_PRODUCT_CODE,
+          installationId: state.installationId,
+          deviceLabel: 'Equipo Windows',
+        }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json() as { offlineToken?: string; error?: string };
+      if (!response.ok || !data.offlineToken) {
+        return res.status(response.status || 503).json({ error: data.error || 'No se pudo activar la licencia.' });
+      }
+      const payload = verifyLicenseToken(data.offlineToken);
+      if (
+        !payload ||
+        payload.installationId !== state.installationId ||
+        payload.perpetualOffline !== true
+      ) {
+        return res.status(502).json({ error: 'La licencia recibida no superó la verificación criptográfica.' });
+      }
+      store.setMeta('license_paid_token', data.offlineToken);
+      store.setMeta('license_trial_token', '');
+      return res.json({ ok: true, ...getLicenseState() });
+    } catch {
+      return res.status(503).json({ error: 'No se pudo conectar con el servidor para activar la licencia.' });
+    }
+  });
+
+  // El servidor local bloquea todas las funciones privadas cuando no hay
+  // licencia válida; la consulta pública de folios permanece disponible.
+  app.use('/api', (req, res, next) => {
+    if (
+      req.path.startsWith('/license/') ||
+      req.path.startsWith('/verify/')
+    ) return next();
+    const state = getLicenseState();
+    if (!state.allowed) {
+      return res.status(423).json({
+        error: state.mode === 'expired'
+          ? 'La prueba gratuita terminó o se detectó un cambio del reloj. Activa una licencia para continuar.'
+          : 'Activa una prueba gratuita o una licencia para utilizar Certificaciones VE.',
+        code: 'LICENSE_REQUIRED',
+      });
+    }
+    next();
+  });
 
   // ---------------------------------------------------------------- auth
 

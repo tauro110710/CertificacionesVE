@@ -49,6 +49,8 @@ import { AuditLogView, FeesView, VerifyView } from './components/FeesAndAuditVie
 import { FirmSettingsView } from './components/FirmSettingsView';
 import { LoginView } from './components/LoginView';
 import { ProfessionalServicesView } from './components/ProfessionalServicesView';
+import { LicenseGate } from './components/LicenseGate';
+import { TrialBanner } from './components/TrialBanner';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -86,6 +88,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [licenseStatus, setLicenseStatus] = useState<{ allowed: boolean; mode: 'licensed' | 'trial' | 'expired' | 'none'; expiresAt: string | null } | null>(null);
   const [publicVerifyMode, setPublicVerifyMode] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
@@ -145,20 +148,36 @@ export default function App() {
       setPublicVerifyMode(true);
     }
 
-    fetch('/api/auth/status')
-      .then(async (r) => {
-        if (!r.ok) throw new Error('No se pudo verificar el estado de acceso.');
-        return (await r.json()) as AuthStatus;
-      })
-      .then((status) => {
-        setAuthStatus(status);
+    Promise.all([fetch('/api/license/status'), fetch('/api/auth/status')])
+      .then(async ([licenseResponse, authResponse]) => {
+        if (!licenseResponse.ok) throw new Error('No se pudo comprobar la licencia del producto.');
+        if (!authResponse.ok) throw new Error('No se pudo verificar el estado de acceso.');
+        const license = await licenseResponse.json();
+        const auth = await authResponse.json() as AuthStatus;
+        setLicenseStatus(license);
+        setAuthStatus(auth);
         setLoading(false);
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Error de conexión.');
+        setLicenseStatus({ allowed: false, mode: 'none', expiresAt: null });
         setLoading(false);
       });
   }, []);
+
+  useEffect(() => {
+    if (!licenseStatus?.allowed || licenseStatus.mode !== 'trial') return;
+    const refresh = async () => {
+      try {
+        const response = await fetch('/api/license/status', { cache: 'no-store' });
+        if (response.ok) setLicenseStatus(await response.json());
+      } catch {
+        // El servidor local conserva la última licencia firmada y permite operar offline.
+      }
+    };
+    const timer = window.setInterval(refresh, 15000);
+    return () => window.clearInterval(timer);
+  }, [licenseStatus?.allowed, licenseStatus?.mode]);
 
   const authFetch = useCallback(
     async (url: string, init: RequestInit = {}) => {
@@ -682,20 +701,43 @@ export default function App() {
     );
   }
 
+  if (!licenseStatus?.allowed) {
+    return (
+      <LicenseGate
+        status={licenseStatus}
+        onAuthorized={async () => {
+          const [licenseResponse, authResponse] = await Promise.all([
+            fetch('/api/license/status', { cache: 'no-store' }),
+            fetch('/api/auth/status', { cache: 'no-store' }),
+          ]);
+          if (!licenseResponse.ok) throw new Error('No se pudo actualizar el estado de la licencia.');
+          if (!authResponse.ok) throw new Error('No se pudo consultar el acceso del contador.');
+          setLicenseStatus(await licenseResponse.json());
+          setAuthStatus(await authResponse.json());
+        }}
+      />
+    );
+  }
+
   if (!authToken) {
     return (
-      <LoginView
-        authStatus={
-          authStatus || {
-            configured: false,
-            envManaged: false,
-            authenticated: false,
-            user: null,
+      <>
+        {licenseStatus?.mode === 'trial' && licenseStatus.expiresAt && (
+          <TrialBanner expiresAt={licenseStatus.expiresAt} />
+        )}
+        <LoginView
+          authStatus={
+            authStatus || {
+              configured: false,
+              envManaged: false,
+              authenticated: false,
+              user: null,
+            }
           }
-        }
-        onAuthenticated={handleAuthenticated}
-        onOpenPublicVerify={() => setPublicVerifyMode(true)}
-      />
+          onAuthenticated={handleAuthenticated}
+          onOpenPublicVerify={() => setPublicVerifyMode(true)}
+        />
+      </>
     );
   }
 
@@ -738,6 +780,9 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[var(--surface-canvas)] text-[var(--text-main)] flex relative">
+      {licenseStatus?.mode === 'trial' && licenseStatus.expiresAt && (
+        <TrialBanner expiresAt={licenseStatus.expiresAt} />
+      )}
       {/* Fondo de agua institucional: Bandera de Venezuela (8 estrellas) + Escudo Oficial FCCPV */}
       <div
         aria-hidden="true"

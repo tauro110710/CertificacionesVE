@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn, type ChildProcess } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -76,6 +77,17 @@ async function waitUntilReady(timeoutMs = 40_000): Promise<void> {
 }
 
 test.before(async () => {
+  // Seed a valid, signed perpetual test entitlement so API smoke tests exercise
+  // the production license gate without depending on CRM or the public Internet.
+  const seedDb = new DatabaseSync(dbPath);
+  try {
+    seedDb.exec('CREATE TABLE IF NOT EXISTS app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+    const putMeta = seedDb.prepare('INSERT OR REPLACE INTO app_meta (key,value) VALUES (?,?)');
+    putMeta.run('license_installation_id', 'test-installation-id');
+    putMeta.run('license_paid_token', 'eyJ2IjoxLCJsaWNlbnNlSWQiOiJ0ZXN0LWxpY2Vuc2UiLCJwcm9kdWN0Q29kZSI6IkNFUlRJRklDQUNJT05FU1ZFX0RFU0tUT1AiLCJpbnN0YWxsYXRpb25JZCI6InRlc3QtaW5zdGFsbGF0aW9uLWlkIiwiaXNzdWVkQXQiOiIyMDI2LTEyLTAyVDAwOjAwOjAwLjAwMFoiLCJvZmZsaW5lVW50aWwiOm51bGwsInBlcnBldHVhbE9mZmxpbmUiOnRydWUsImV4cGlyZXNBdCI6bnVsbH0.OQ2tTgUD3jpgZoS7Sjwb98FCQSYNxyDt0TPNf0wWCkj8sPpxDZB3Le9tNI3dNjB1OlZN-EjYUC0Zidpa4dGNBQ');
+  } finally {
+    seedDb.close();
+  }
   const port = await freePort();
   baseUrl = `http://127.0.0.1:${port}`;
   server = spawn(process.execPath, ['--import', 'tsx', 'server.ts'], {
