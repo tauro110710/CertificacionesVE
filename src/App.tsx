@@ -721,18 +721,23 @@ export default function App() {
 
   if (!authToken) {
     return (
-      <LoginView
-        authStatus={
-          authStatus || {
-            configured: false,
-            envManaged: false,
-            authenticated: false,
-            user: null,
+      <>
+        {licenseStatus?.mode === 'trial' && licenseStatus.expiresAt && (
+          <TrialBanner expiresAt={licenseStatus.expiresAt} />
+        )}
+        <LoginView
+          authStatus={
+            authStatus || {
+              configured: false,
+              envManaged: false,
+              authenticated: false,
+              user: null,
+            }
           }
-        }
-        onAuthenticated={handleAuthenticated}
-        onOpenPublicVerify={() => setPublicVerifyMode(true)}
-      />
+          onAuthenticated={handleAuthenticated}
+          onOpenPublicVerify={() => setPublicVerifyMode(true)}
+        />
+      </>
     );
   }
 
