@@ -77,5 +77,8 @@
       "shortcutName": "Certificaciones VE",
       "artifactName": "CertificacionesVE-Setup-${version}.${ext}"
     }
+  },
+  "overrides": {
+    "tar": "^8.0.5"
   }
 }
