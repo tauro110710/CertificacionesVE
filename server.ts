@@ -43,7 +43,7 @@ function getInstallationId(): string {
         '/v',
         'MachineGuid',
       ], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
-      const match = output.match(/MachineGuid\\s+REG_SZ\\s+([^\\r\\n]+)/i);
+      const match = output.match(/MachineGuid\s+REG_SZ\s+([^\r\n]+)/i);
       if (match?.[1]?.trim()) {
         return crypto.createHash('sha256')
           .update('CERTIFICACIONESVE_DEVICE_V1:')
