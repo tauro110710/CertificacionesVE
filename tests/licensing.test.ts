@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { trialInstallationHash, verifyLicenseToken } from '../server/licensing.ts';
 
 const SIGNED_TRIAL =
-  'eyJ2IjoxLCJ0eXBlIjoidHJpYWwiLCJwcm9kdWN0Q29kZSI6IkNFUlRJRklDQUNJT05FU1ZFX0RFU0tUT1AiLCJpbnN0YWxsYXRpb25IYXNoIjoidGVzdC1pbnN0YWxsYXRpb24taGFzaCIsInN0YXJ0ZWRBdCIOiIyMDI2LTEyLTAxVDAwOjAwOjAwLjAwMFoiLCJleHBpcmVzQXQiOiIyMDI2LTEyLTAzVDAwOjAwOjAwLjAwMFoifQ.yxFasuYuqU0WcvuDOg-1sustlCxx06oP4OIquZj4TuOdJj3ujNJDhO5dgZLyOcRz_OfaAFV5ZzYB8qgY6SwyBw';
+  'eyJ2IjoxLCJ0eXBlIjoidHJpYWwiLCJwcm9kdWN0Q29kZSI6IkNFUlRJRklDQUNJT05FU1ZFX0RFU0tUT1AiLCJpbnN0YWxsYXRpb25IYXNoIjoidGVzdC1pbnN0YWxsYXRpb24taGFzaCIsInN0YXJ0ZWRBdCI6IjIwMjYtMTItMDFUMDA6MDA6MDAuMDAwWiIsImV4cGlyZXNBdCI6IjIwMjYtMTItMDNUMDA6MDA6MDAuMDAwWiJ9.yxFasuYuqU0WcvuDOg-1sustlCxx06oP4OIquZj4TuOdJj3ujNJDhO5dgZLyOcRz_OfaAFV5ZzYB8qgY6SwyBw';
 
 test('verifica una firma Ed25519 válida emitida para CertificacionesVE', () => {
   const payload = verifyLicenseToken(SIGNED_TRIAL);
