@@ -706,9 +706,14 @@ export default function App() {
       <LicenseGate
         status={licenseStatus}
         onAuthorized={async () => {
-          const response = await fetch('/api/license/status', { cache: 'no-store' });
-          if (!response.ok) throw new Error('No se pudo actualizar el estado de la licencia.');
-          setLicenseStatus(await response.json());
+          const [licenseResponse, authResponse] = await Promise.all([
+            fetch('/api/license/status', { cache: 'no-store' }),
+            fetch('/api/auth/status', { cache: 'no-store' }),
+          ]);
+          if (!licenseResponse.ok) throw new Error('No se pudo actualizar el estado de la licencia.');
+          if (!authResponse.ok) throw new Error('No se pudo consultar el acceso del contador.');
+          setLicenseStatus(await licenseResponse.json());
+          setAuthStatus(await authResponse.json());
         }}
       />
     );
