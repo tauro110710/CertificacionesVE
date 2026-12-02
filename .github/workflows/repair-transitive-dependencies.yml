@@ -23,7 +23,12 @@ jobs:
           node-version: 24
           cache: npm
 
-      - name: Instalar dependencias actuales
+      - name: Aplicar override compatible de tar
+        run: |
+          npm pkg set 'overrides.tar=^8.0.5'
+          npm install --package-lock-only --ignore-scripts --no-audit
+
+      - name: Instalar dependencias actualizadas
         run: npm ci
 
       - name: Aplicar solo correcciones compatibles
@@ -59,9 +64,11 @@ jobs:
           title: "fix: actualizar dependencias transitivas sin cambios mayores"
           commit-message: "fix: actualizar dependencias transitivas compatibles"
           body: |
-            Actualización generada con `npm audit fix` sin `--force`.
+            Actualización de dependencias: `tar` se fija en la rama 8.0.5 mediante override explícito para corregir avisos que afectan a la rama 7.x. Además se conserva la actualización compatible de electron-builder 26.18.1.
 
             Verificaciones ejecutadas en Windows: pruebas, TypeScript, build y empaquetado NSIS.
-            No se fuerza downgrade de electron-builder ni se agregan overrides manuales.
+            No se fuerza downgrade de electron-builder ni se cambia minimatch a la versión ESM 11.
+            Se adjunta el resultado de auditoría residual para revisión.
           add-paths: |
+            package.json
             package-lock.json
