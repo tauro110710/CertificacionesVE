@@ -39,7 +39,7 @@ function getInstallationId(): string {
     try {
       const output = execFileSync('reg', [
         'query',
-        'HKLM\\\\SOFTWARE\\\\Microsoft\\\\Cryptography',
+        'HKLM\\SOFTWARE\\Microsoft\\Cryptography',
         '/v',
         'MachineGuid',
       ], { encoding: 'utf8', windowsHide: true, timeout: 3000 });
