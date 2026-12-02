@@ -49,6 +49,7 @@ import { AuditLogView, FeesView, VerifyView } from './components/FeesAndAuditVie
 import { FirmSettingsView } from './components/FirmSettingsView';
 import { LoginView } from './components/LoginView';
 import { ProfessionalServicesView } from './components/ProfessionalServicesView';
+import { LicenseGate } from './components/LicenseGate';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -86,6 +87,7 @@ export default function App() {
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [authStatus, setAuthStatus] = useState<AuthStatus | null>(null);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [licenseStatus, setLicenseStatus] = useState<{ allowed: boolean; mode: 'licensed' | 'trial' | 'expired' | 'none'; expiresAt: string | null } | null>(null);
   const [publicVerifyMode, setPublicVerifyMode] = useState(false);
   const [backupBusy, setBackupBusy] = useState(false);
   const [backupNotice, setBackupNotice] = useState<string | null>(null);
@@ -145,17 +147,19 @@ export default function App() {
       setPublicVerifyMode(true);
     }
 
-    fetch('/api/auth/status')
-      .then(async (r) => {
-        if (!r.ok) throw new Error('No se pudo verificar el estado de acceso.');
-        return (await r.json()) as AuthStatus;
-      })
-      .then((status) => {
-        setAuthStatus(status);
+    Promise.all([fetch('/api/license/status'), fetch('/api/auth/status')])
+      .then(async ([licenseResponse, authResponse]) => {
+        if (!licenseResponse.ok) throw new Error('No se pudo comprobar la licencia del producto.');
+        if (!authResponse.ok) throw new Error('No se pudo verificar el estado de acceso.');
+        const license = await licenseResponse.json();
+        const auth = await authResponse.json() as AuthStatus;
+        setLicenseStatus(license);
+        setAuthStatus(auth);
         setLoading(false);
       })
       .catch((err) => {
         setError(err instanceof Error ? err.message : 'Error de conexión.');
+        setLicenseStatus({ allowed: false, mode: 'none', expiresAt: null });
         setLoading(false);
       });
   }, []);
@@ -679,6 +683,19 @@ export default function App() {
           />
         </footer>
       </div>
+    );
+  }
+
+  if (!licenseStatus?.allowed) {
+    return (
+      <LicenseGate
+        status={licenseStatus}
+        onAuthorized={async () => {
+          const response = await fetch('/api/license/status', { cache: 'no-store' });
+          if (!response.ok) throw new Error('No se pudo actualizar el estado de la licencia.');
+          setLicenseStatus(await response.json());
+        }}
+      />
     );
   }
 
