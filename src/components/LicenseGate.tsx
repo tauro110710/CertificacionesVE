@@ -124,6 +124,7 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
             </form>
           )}
 
+          <a href="https://efasfreelancer.vercel.app/" target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-semibold text-[#0F5B83] underline underline-offset-4">Consultar y comprar la licencia en CRM-SICOVEN</a>
           <p className="text-xs leading-relaxed text-slate-500 text-center">La activación inicial requiere Internet. Después, la licencia vitalicia funciona sin conexión. La prueba no se reinicia al reinstalar y nunca genera cargos automáticos.</p>
         </div>
       </section>
