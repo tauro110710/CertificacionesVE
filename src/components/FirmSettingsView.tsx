@@ -403,7 +403,7 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
                   }
                   className="ui-input w-full px-2.5 py-1.5 text-xs"
                 >
-                  <option value="#1e3a8a">Azul Institucional</option>
+                  <option value="#5b1220">Vino tinto institucional</option>
                   <option value="#0f172a">Negro Notarial</option>
                   <option value="#881337">Carmín</option>
                 </select>
