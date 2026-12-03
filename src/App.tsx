@@ -688,7 +688,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setPublicVerifyMode(false)}
-            className="px-3.5 py-2 text-xs font-semibold bg-[#6b1028] text-white rounded-md hover:bg-[#460d18] transition-colors cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2 text-xs font-semibold bg-[#6b1028] text-white rounded-md hover:bg-[#851b38] transition-colors cursor-pointer whitespace-nowrap"
           >
             Iniciar Sesión
           </button>
