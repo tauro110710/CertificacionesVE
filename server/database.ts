@@ -331,10 +331,16 @@ export class SqliteStore {
       | undefined;
     const parsed = row ? parseJson<Partial<FirmSettings>>(row.data, {}) : {};
     const defaults = INITIAL_SEED_DB.settings;
+    const stampConfig = { ...defaults.stampConfig, ...(parsed.stampConfig || {}) };
+    // Actualiza el color azul predeterminado de versiones anteriores sin
+    // sobrescribir una tinta personalizada elegida por el contador.
+    if (['#0f2942', '#1e3a8a'].includes(String(stampConfig.inkColor).toLowerCase())) {
+      stampConfig.inkColor = '#6b1028';
+    }
     return {
       ...defaults,
       ...parsed,
-      stampConfig: { ...defaults.stampConfig, ...(parsed.stampConfig || {}) },
+      stampConfig,
     };
   }
 

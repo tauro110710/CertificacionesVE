@@ -688,7 +688,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setPublicVerifyMode(false)}
-            className="px-3.5 py-2 text-xs font-semibold bg-[#5b1220] text-white rounded-md hover:bg-[#460d18] transition-colors cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2 text-xs font-semibold bg-[#6b1028] text-white rounded-md hover:bg-[#851b38] transition-colors cursor-pointer whitespace-nowrap"
           >
             Iniciar Sesión
           </button>
@@ -851,7 +851,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div
               aria-hidden="true"
-              className="w-9 h-9 rounded-full bg-[#5b1220] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/55 shrink-0"
+              className="w-9 h-9 rounded-full bg-[#6b1028] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/55 shrink-0"
             >
               {initialsAvatar(authUser?.displayName || db.settings.accountantName)}
             </div>
@@ -1105,9 +1105,9 @@ export default function App() {
                         key={typeKey}
                         type="button"
                         onClick={() => startNewCertification(typeKey)}
-                        className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#0F2942] hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#6b1028] hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        <p className="text-xs font-semibold text-[#5b1220]">{label}</p>
+                        <p className="text-xs font-semibold text-[#6b1028]">{label}</p>
                         <p className="text-[11px] text-slate-500 mt-1">Iniciar expediente →</p>
                       </button>
                     )
@@ -1147,7 +1147,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('honorarios')}
-                      className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer whitespace-nowrap"
+                      className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       Ir a Honorarios
                     </button>
@@ -1186,7 +1186,7 @@ export default function App() {
                             remainingVes,
                           }) => (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#5b1220] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#6b1028] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4 text-slate-800 max-w-[220px] truncate">
@@ -1224,7 +1224,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setActiveNav('honorarios')}
-                                  className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer"
                                 >
                                   Gestionar cobro
                                 </button>
@@ -1255,7 +1255,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('certificaciones')}
-                      className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer"
                     >
                       Ver todas
                     </button>
@@ -1273,37 +1273,46 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
-                        {db.certifications.slice(0, 6).map((cert) => {
-                          const client = db.clients.find((c) => c.id === cert.clientId);
-                          return (
-                            <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#5b1220] whitespace-nowrap">
-                                {cert.certificateNumber || cert.draftCode}
-                              </td>
-                              <td className="py-2.5 px-4 text-slate-800 max-w-[180px] truncate">
-                                {client?.name || '—'}
-                              </td>
-                              <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
-                                {CERTIFICATION_TYPE_LABELS[cert.type]}
-                              </td>
-                              <td className="py-2.5 px-4 text-right font-mono-num font-medium text-slate-900 whitespace-nowrap">
-                                USD {formatUSD(cert.totalNetUsd)}
-                              </td>
-                              <td className="py-2.5 px-4">
-                                <CertStatusText status={cert.status} />
-                              </td>
-                              <td className="py-2.5 px-4 text-right whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() => setEditingCert({ cert, isNew: false })}
-                                  className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
-                                >
-                                  Abrir
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })}
+                        {db.certifications.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                              Aún no hay certificaciones registradas. Cuando guardes o emitas la primera,
+                              aparecerá aquí.
+                            </td>
+                          </tr>
+                        ) : (
+                          db.certifications.slice(0, 6).map((cert) => {
+                            const client = db.clients.find((c) => c.id === cert.clientId);
+                            return (
+                              <tr key={cert.id} className="hover:bg-slate-50/80">
+                                <td className="py-2.5 px-4 font-mono-num font-semibold text-[#6b1028] whitespace-nowrap">
+                                  {cert.certificateNumber || cert.draftCode}
+                                </td>
+                                <td className="py-2.5 px-4 text-slate-800 max-w-[180px] truncate">
+                                  {client?.name || '—'}
+                                </td>
+                                <td className="py-2.5 px-4 text-slate-600 whitespace-nowrap">
+                                  {CERTIFICATION_TYPE_LABELS[cert.type]}
+                                </td>
+                                <td className="py-2.5 px-4 text-right font-mono-num font-medium text-slate-900 whitespace-nowrap">
+                                  USD {formatUSD(cert.totalNetUsd)}
+                                </td>
+                                <td className="py-2.5 px-4">
+                                  <CertStatusText status={cert.status} />
+                                </td>
+                                <td className="py-2.5 px-4 text-right whitespace-nowrap">
+                                  <button
+                                    type="button"
+                                    onClick={() => setEditingCert({ cert, isNew: false })}
+                                    className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer"
+                                  >
+                                    Abrir
+                                  </button>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
                       </tbody>
                     </table>
                   </div>
@@ -1315,7 +1324,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('auditoria')}
-                      className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer"
                     >
                       Bitácora
                     </button>
@@ -1443,7 +1452,7 @@ export default function App() {
                           const client = db.clients.find((c) => c.id === cert.clientId);
                           return (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#5b1220] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#6b1028] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4">
@@ -1474,7 +1483,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setEditingCert({ cert, isNew: false })}
-                                  className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer"
                                 >
                                   Abrir
                                 </button>
