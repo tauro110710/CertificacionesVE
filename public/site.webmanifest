@@ -1,0 +1,26 @@
+{
+  "name": "Certificaciones VE — Software para Contadores Públicos",
+  "short_name": "Certificaciones VE",
+  "description": "Software especializado para contadores públicos y firmas profesionales para la elaboración, cálculo, emisión y verificación de certificaciones de ingresos.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#5b1220",
+  "theme_color": "#5b1220",
+  "icons": [
+    {
+      "src": "/brand/android-chrome-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/android-chrome-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/brand/icono-1024.png",
+      "sizes": "1024x1024",
+      "type": "image/png"
+    }
+  ]
+}

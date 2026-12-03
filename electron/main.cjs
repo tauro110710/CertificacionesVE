@@ -7,7 +7,7 @@
  * build/server.cjs y se ejecuta aquí, en el proceso principal, para que el
  * renderer pueda usar la interfaz ya construida y la base SQLite local.
  */
-const { app, BrowserWindow, dialog, shell } = require('electron');
+const { app, BrowserWindow, dialog, nativeImage, shell } = require('electron');
 const path = require('path');
 const net = require('net');
 const http = require('http');
@@ -62,7 +62,26 @@ function waitForServer(port, timeoutMs = 30000) {
   });
 }
 
+function resolveAppIcon() {
+  try {
+    const distFile = process.platform === 'win32' ? 'app-icon.ico' : 'android-chrome-512.png';
+    const buildFile = process.platform === 'win32' ? 'icon.ico' : 'icon.png';
+    const candidates = [
+      path.join(DIST_DIR, 'brand', distFile),
+      path.join(ROOT, 'public', 'brand', distFile),
+      path.join(ROOT, 'build-resources', buildFile),
+    ];
+    const matched = candidates.find((candidate) => fs.existsSync(candidate));
+    if (!matched) return undefined;
+    const img = nativeImage.createFromPath(matched);
+    return img && !img.isEmpty() ? img : matched;
+  } catch {
+    return undefined;
+  }
+}
+
 function createWindow(port) {
+  const appIcon = resolveAppIcon();
   mainWindow = new BrowserWindow({
     width: 1440,
     height: 920,
@@ -71,6 +90,7 @@ function createWindow(port) {
     show: false,
     backgroundColor: '#5b1220',
     title: 'Certificaciones VE',
+    ...(appIcon ? { icon: appIcon } : {}),
     webPreferences: {
       contextIsolation: true,
       nodeIntegration: false,

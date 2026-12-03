@@ -661,9 +661,16 @@ export default function App() {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-md space-y-3">
-          <div className="h-5 w-40 bg-slate-200 rounded animate-pulse" />
-          <div className="h-24 ui-card animate-pulse" />
+        <div className="w-full max-w-md flex flex-col items-center space-y-4">
+          <img
+            src="/brand/android-chrome-512.png"
+            alt="Certificaciones VE"
+            className="w-12 h-12 rounded-xl shadow-sm object-contain"
+          />
+          <div className="w-full space-y-3">
+            <div className="h-5 w-40 mx-auto bg-slate-200 rounded animate-pulse" />
+            <div className="h-24 ui-card animate-pulse" />
+          </div>
         </div>
       </div>
     );
@@ -672,19 +679,20 @@ export default function App() {
   if (publicVerifyMode && !authToken) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-        <header className="bg-[#0F2942] px-6 py-3.5 flex items-center justify-between gap-4 border-b border-white/10">
+        <header className="relative bg-white px-6 py-3 flex items-center justify-between gap-4 border-b border-slate-200">
           <img
-            src="/brand/logo-ve-dark.png"
-            alt="CERTIFICACIONES VE"
-            className="h-9 w-auto object-contain"
+            src="/brand/logo-horizontal.png"
+            alt="CERTIFICACIONES VE — Software para Contadores Públicos"
+            className="h-10 sm:h-11 w-auto object-contain"
           />
           <button
             type="button"
             onClick={() => setPublicVerifyMode(false)}
-            className="px-3.5 py-1.5 text-xs font-semibold bg-white text-[#0F2942] rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-2 text-xs font-semibold bg-[#5b1220] text-white rounded-md hover:bg-[#460d18] transition-colors cursor-pointer whitespace-nowrap"
           >
             Iniciar Sesión
           </button>
+          <span className="brand-tricolor absolute inset-x-0 bottom-0 h-[2px]" aria-hidden="true" />
         </header>
         <main className="flex-1 p-6 md:p-10 max-w-4xl w-full mx-auto">
           <VerifyView initialQuery={verifyParam} />
@@ -745,6 +753,11 @@ export default function App() {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="ui-card p-6 max-w-md text-center space-y-3">
+          <img
+            src="/brand/logo-horizontal.png"
+            alt="CERTIFICACIONES VE"
+            className="h-9 w-auto mx-auto object-contain"
+          />
           <p className="text-sm font-semibold text-red-700">
             Error al inicializar CERTIFICACIONES VE
           </p>
@@ -801,12 +814,12 @@ export default function App() {
 
       {/* Sidebar Desktop */}
       <aside className="no-print relative z-10 hidden lg:flex lg:w-64 lg:flex-col bg-[var(--surface-sidebar)] backdrop-blur-sm border-r border-[var(--sidebar-border)] shrink-0">
-        <div className="shrink-0 bg-[#0F2942] border-b border-white/10">
-          <div className="h-16 px-4 flex items-center">
+        <div className="shrink-0 bg-white border-b border-slate-200">
+          <div className="py-3 px-4 flex items-center">
             <img
-              src="/brand/logo-ve-dark.png"
-              alt="CERTIFICACIONES VE"
-              className="h-9 w-auto object-contain"
+              src="/brand/logo-horizontal.png"
+              alt="CERTIFICACIONES VE — Software para Contadores Públicos"
+              className="w-full max-w-[216px] h-auto object-contain"
             />
           </div>
           <div className="brand-tricolor h-[3px]" />
@@ -838,7 +851,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div
               aria-hidden="true"
-              className="w-9 h-9 rounded-full bg-[#0F2942] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/40 shrink-0"
+              className="w-9 h-9 rounded-full bg-[#5b1220] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/55 shrink-0"
             >
               {initialsAvatar(authUser?.displayName || db.settings.accountantName)}
             </div>
@@ -882,19 +895,21 @@ export default function App() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 bg-white h-full flex flex-col border-r border-slate-200 z-10">
-            <div className="pl-4 pr-3 h-16 bg-[#0F2942] flex items-center justify-between border-b border-white/10">
+            <div className="relative pl-4 pr-3 py-3 bg-white flex items-center justify-between border-b border-slate-200">
               <img
-                src="/brand/logo-ve-dark.png"
-                alt="CERTIFICACIONES VE"
-                className="h-8 w-auto object-contain max-w-[180px]"
+                src="/brand/logo-horizontal.png"
+                alt="CERTIFICACIONES VE — Software para Contadores Públicos"
+                className="h-10 w-auto object-contain max-w-[195px]"
               />
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 text-white/80 hover:text-white"
+                aria-label="Cerrar menú"
+                className="p-1 text-slate-500 hover:text-slate-900"
               >
                 <X className="w-4 h-4" />
               </button>
+              <span className="brand-tricolor absolute inset-x-0 bottom-0 h-[2px]" aria-hidden="true" />
             </div>
             <nav className="flex-1 px-3 py-4 space-y-0.5 overflow-y-auto">
               {NAV_ITEMS.map(({ id, label, Icon }) => (
@@ -1003,7 +1018,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => startNewCertification('ingresos_personales')}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-[#C9A34A] px-4 py-2 text-xs font-semibold text-[#0B2033] hover:bg-[#DDB865] transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 rounded-md bg-[#C9A34A] px-4 py-2 text-xs font-semibold text-[#2B0713] hover:bg-[#DDB865] transition-colors cursor-pointer"
                     >
                       <FilePlus2 className="h-3.5 w-3.5" /> Nueva certificación
                     </button>
@@ -1092,7 +1107,7 @@ export default function App() {
                         onClick={() => startNewCertification(typeKey)}
                         className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#0F2942] hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        <p className="text-xs font-semibold text-[#0F2942]">{label}</p>
+                        <p className="text-xs font-semibold text-[#5b1220]">{label}</p>
                         <p className="text-[11px] text-slate-500 mt-1">Iniciar expediente →</p>
                       </button>
                     )
@@ -1132,7 +1147,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('honorarios')}
-                      className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer whitespace-nowrap"
+                      className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       Ir a Honorarios
                     </button>
@@ -1171,7 +1186,7 @@ export default function App() {
                             remainingVes,
                           }) => (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#0F2942] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#5b1220] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4 text-slate-800 max-w-[220px] truncate">
@@ -1209,7 +1224,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setActiveNav('honorarios')}
-                                  className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
                                 >
                                   Gestionar cobro
                                 </button>
@@ -1240,7 +1255,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('certificaciones')}
-                      className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
                     >
                       Ver todas
                     </button>
@@ -1262,7 +1277,7 @@ export default function App() {
                           const client = db.clients.find((c) => c.id === cert.clientId);
                           return (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#0F2942] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#5b1220] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4 text-slate-800 max-w-[180px] truncate">
@@ -1281,7 +1296,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setEditingCert({ cert, isNew: false })}
-                                  className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
                                 >
                                   Abrir
                                 </button>
@@ -1300,7 +1315,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('auditoria')}
-                      className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
                     >
                       Bitácora
                     </button>
@@ -1428,7 +1443,7 @@ export default function App() {
                           const client = db.clients.find((c) => c.id === cert.clientId);
                           return (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#0F2942] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#5b1220] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4">
@@ -1459,7 +1474,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setEditingCert({ cert, isNew: false })}
-                                  className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#5b1220] hover:underline cursor-pointer"
                                 >
                                   Abrir
                                 </button>

@@ -48,7 +48,8 @@
     "appId": "ve.certificaciones.atesta",
     "productName": "Certificaciones VE",
     "directories": {
-      "output": "release"
+      "output": "release",
+      "buildResources": "build-resources"
     },
     "files": [
       "electron/**/*",
@@ -66,7 +67,10 @@
           ]
         }
       ],
-      "artifactName": "CertificacionesVE-Setup-${version}.${ext}"
+      "artifactName": "CertificacionesVE-Setup-${version}.${ext}",
+      "executableName": "Certificaciones VE",
+      "requestedExecutionLevel": "asInvoker",
+      "icon": "build-resources/icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -75,7 +79,18 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "Certificaciones VE",
-      "artifactName": "CertificacionesVE-Setup-${version}.${ext}"
+      "artifactName": "CertificacionesVE-Setup-${version}.${ext}",
+      "uninstallDisplayName": "Certificaciones VE",
+      "installerIcon": "build-resources/installer-icon.ico",
+      "uninstallerIcon": "build-resources/installer-icon.ico",
+      "installerHeaderIcon": "build-resources/installer-icon.ico"
+    },
+    "icon": "build-resources/icon.png",
+    "mac": {
+      "icon": "build-resources/icon.png"
+    },
+    "linux": {
+      "icon": "build-resources/icon.png"
     }
   },
   "overrides": {

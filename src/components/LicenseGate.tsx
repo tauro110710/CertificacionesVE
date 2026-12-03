@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, CheckCircle2, Clock3, KeyRound, ShieldCheck } from 'lucide-react';
+import { AlertCircle, CheckCircle2, Clock3, KeyRound } from 'lucide-react';
 
 type LicenseStatus = {
   allowed: boolean;
@@ -73,11 +73,13 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
   return (
     <main className="min-h-screen flex items-center justify-center px-5 py-10 bg-[#f3f5f8]">
       <section className="w-full max-w-xl rounded-2xl bg-white shadow-xl border border-slate-200 overflow-hidden">
-        <header className="bg-[#0F2942] px-7 py-7 text-white">
-          <div className="flex items-center gap-3">
-            <div className="h-12 w-12 rounded-xl bg-white/10 flex items-center justify-center">
-              <ShieldCheck className="h-7 w-7 text-[#E8C46B]" />
-            </div>
+        <header className="relative bg-[#5b1220] px-7 py-6 text-white border-b border-[#C9A34A]/35">
+          <div className="flex items-center gap-3.5">
+            <img
+              src="/brand/android-chrome-512.png"
+              alt="Certificaciones VE"
+              className="h-12 w-12 rounded-xl border border-[#E8C46B]/45 shadow-md object-contain shrink-0"
+            />
             <div>
               <p className="text-xs uppercase tracking-[.2em] text-[#E8C46B]">Certificaciones VE</p>
               <h1 className="text-2xl font-semibold">Licencia del producto</h1>
@@ -116,15 +118,15 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
               <label htmlFor="license-key" className="block text-sm font-semibold text-slate-700">Clave de licencia</label>
               <div className="relative">
                 <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-                <input id="license-key" value={licenseKey} onChange={e => setLicenseKey(e.target.value)} required maxLength={120} placeholder="Introduce tu clave de activación" className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm outline-none focus:border-[#0F2942] focus:ring-2 focus:ring-[#0F2942]/10" />
+                <input id="license-key" value={licenseKey} onChange={e => setLicenseKey(e.target.value)} required maxLength={120} placeholder="Introduce tu clave de activación" className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm outline-none focus:border-[#5b1220] focus:ring-2 focus:ring-[#5b1220]/10" />
               </div>
-              <button type="submit" disabled={busy !== null || !licenseKey.trim()} className="w-full rounded-xl bg-[#0F2942] hover:bg-[#173d5f] disabled:opacity-60 text-white font-semibold py-3.5 transition">
+              <button type="submit" disabled={busy !== null || !licenseKey.trim()} className="w-full rounded-xl bg-[#5b1220] hover:bg-[#460d18] disabled:opacity-60 text-white font-semibold py-3.5 transition">
                 {busy === 'activate' ? 'Validando licencia…' : 'Activar licencia vitalicia · US$50'}
               </button>
             </form>
           )}
 
-          <a href="https://efasfreelancer.vercel.app/" target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-semibold text-[#0F5B83] underline underline-offset-4">Consultar y comprar la licencia en CRM-SICOVEN</a>
+          <a href="https://efasfreelancer.vercel.app/" target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-semibold text-[#5b1220] hover:text-[#460d18] underline underline-offset-4">Consultar y comprar la licencia en CRM-SICOVEN</a>
           <p className="text-xs leading-relaxed text-slate-500 text-center">La activación inicial requiere Internet. Después, la licencia vitalicia funciona sin conexión. La prueba no se reinicia al reinstalar y nunca genera cargos automáticos.</p>
         </div>
       </section>
