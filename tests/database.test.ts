@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { makeCertification, makeClient, makeTempDir, removeTempDir } from './helpers.ts';
+import { INITIAL_SEED_DB } from '../src/data/seedData';
 
 /**
  * Estas pruebas deben depender solo de la semilla del código y no de los datos
@@ -313,6 +314,39 @@ test('los ajustes importados se fusionan con los valores por defecto', () => {
     assert.equal(recargado.firmName, 'Firma Editada');
     assert.equal(recargado.nextSequence, 12);
     assert.equal(recargado.numberPrefix, settings.numberPrefix);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+
+test('la instalación nueva no incluye registros de demostración', () => {
+  const { store, dir } = newStore();
+  try {
+    const data = store.loadDatabase();
+    assert.deepEqual(data.clients, []);
+    assert.deepEqual(data.certifications, []);
+    assert.deepEqual(data.rates, []);
+    assert.deepEqual(data.auditLogs, []);
+    assert.equal(INITIAL_SEED_DB.clients.length, 0);
+    assert.equal(INITIAL_SEED_DB.certifications.length, 0);
+    assert.equal(INITIAL_SEED_DB.rates.length, 0);
+    assert.equal(INITIAL_SEED_DB.auditLogs.length, 0);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
+
+test('el color azul heredado migra a vino y conserva tintas personalizadas', () => {
+  const { store, dir } = newStore();
+  try {
+    const settings = store.getSettings();
+    store.saveSettings({ ...settings, stampConfig: { ...settings.stampConfig, inkColor: '#0F2942' } });
+    assert.equal(store.getSettings().stampConfig.inkColor, '#6b1028');
+    store.saveSettings({ ...settings, stampConfig: { ...settings.stampConfig, inkColor: '#881337' } });
+    assert.equal(store.getSettings().stampConfig.inkColor, '#881337');
   } finally {
     store.close();
     removeTempDir(dir);
