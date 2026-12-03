@@ -81,6 +81,112 @@ function enqueueLifecycleTelemetry(dataDir) {
 }
 
 
+
+/**
+ * Actualizador: consulta el release estable oficial y descarga el instalador
+ * en segundo plano. Nunca ejecuta la instalación sin confirmación explícita.
+ */
+let updateCheckRunning = false;
+let updatePromptOpen = false;
+let updateCheckTimer = null;
+const UPDATE_RELEASE_API = 'https://api.github.com/repos/tauro110710/CertificacionesVE/releases/latest';
+
+function compareVersions(a, b) {
+  const parse = value => String(value).replace(/^v/i, '').split(/[.+-]/).slice(0, 3).map(n => Number(n) || 0);
+  const left = parse(a), right = parse(b);
+  for (let i = 0; i < 3; i++) {
+    if (left[i] > right[i]) return 1;
+    if (left[i] < right[i]) return -1;
+  }
+  return 0;
+}
+
+async function downloadUpdateAsset(assetUrl, destination) {
+  const response = await fetch(assetUrl, {
+    headers: { 'User-Agent': 'CertificacionesVE-Desktop-Updater', 'Accept': 'application/octet-stream' },
+    redirect: 'follow',
+    signal: AbortSignal.timeout(10 * 60 * 1000)
+  });
+  if (!response.ok || !response.body) throw new Error('GitHub no entregó el instalador (HTTP ' + response.status + ').');
+  const { pipeline } = require('node:stream/promises');
+  const { Readable } = require('node:stream');
+  await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destination + '.part'));
+  fs.renameSync(destination + '.part', destination);
+}
+
+async function checkForDesktopUpdate() {
+  if (!app.isPackaged || process.platform !== 'win32' || updateCheckRunning) return;
+  updateCheckRunning = true;
+  try {
+    const response = await fetch(UPDATE_RELEASE_API, {
+      headers: { 'User-Agent': 'CertificacionesVE-Desktop-Updater', 'Accept': 'application/vnd.github+json' },
+      signal: AbortSignal.timeout(15000)
+    });
+    if (!response.ok) throw new Error('Consulta de release falló (HTTP ' + response.status + ').');
+    const release = await response.json();
+    if (release.draft || release.prerelease || !release.tag_name) return;
+    const latest = String(release.tag_name).replace(/^v/i, '');
+    const current = app.getVersion();
+    if (compareVersions(latest, current) <= 0) return;
+
+    const expectedName = 'CertificacionesVE-Setup-' + latest + '.exe';
+    const asset = Array.isArray(release.assets) && release.assets.find(item =>
+      item.name === expectedName && /^https:\/\/github\.com\/tauro110710\/CertificacionesVE\/releases\/download\//.test(item.browser_download_url || '')
+    );
+    if (!asset) throw new Error('El release ' + latest + ' no contiene el instalador esperado.');
+
+    const updateDir = path.join(app.getPath('temp'), 'CertificacionesVE-Updates');
+    fs.mkdirSync(updateDir, { recursive: true });
+    const installerPath = path.join(updateDir, expectedName);
+    if (!fs.existsSync(installerPath) || fs.statSync(installerPath).size !== Number(asset.size)) {
+      if (fs.existsSync(installerPath)) fs.rmSync(installerPath, { force: true });
+      await downloadUpdateAsset(asset.browser_download_url, installerPath);
+      if (fs.statSync(installerPath).size !== Number(asset.size)) {
+        fs.rmSync(installerPath, { force: true });
+        throw new Error('El tamaño del instalador descargado no coincide con el release.');
+      }
+    }
+
+    if (updatePromptOpen) return;
+    updatePromptOpen = true;
+    const window = BrowserWindow.getAllWindows().find(item => !item.isDestroyed());
+    const result = await dialog.showMessageBox(window || undefined, {
+      type: 'info',
+      title: 'Actualización de Certificaciones VE lista',
+      message: 'La versión ' + latest + ' ya se descargó en segundo plano.',
+      detail: 'La versión instalada es ' + current + '. Guarda tu trabajo antes de instalar. Puedes actualizar ahora o continuar y hacerlo más tarde.',
+      buttons: ['Instalar', 'Más tarde'],
+      defaultId: 1,
+      cancelId: 1,
+      noLink: true
+    });
+    updatePromptOpen = false;
+    if (result.response === 0) {
+      const { spawn } = require('node:child_process');
+      app.isQuitting = true;
+      const installer = spawn(installerPath, [], { detached: true, stdio: 'ignore' });
+      installer.on('error', error => {
+        app.isQuitting = false;
+        dialog.showErrorBox('No se pudo iniciar la actualización', error.message);
+      });
+      installer.unref();
+      app.quit();
+    }
+  } catch (error) {
+    console.warn('[CertificacionesVE updater] Actualización pendiente:', error?.message || error);
+    updatePromptOpen = false;
+  } finally {
+    updateCheckRunning = false;
+  }
+}
+
+function startAutomaticUpdates() {
+  if (!app.isPackaged || process.platform !== 'win32') return;
+  setTimeout(() => checkForDesktopUpdate(), 12000).unref?.();
+  updateCheckTimer = setInterval(checkForDesktopUpdate, 6 * 60 * 60 * 1000);
+  updateCheckTimer.unref?.();
+}
+
 /** Pide al sistema un puerto libre para no chocar con otros programas. */
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -210,6 +316,7 @@ async function bootstrap() {
   require(SERVER_BUNDLE);
   await waitForServer(port);
   createWindow(port);
+  startAutomaticUpdates();
 }
 
 app.setAppUserModelId('ve.certificaciones.atesta');
@@ -231,7 +338,9 @@ if (!app.requestSingleInstanceLock()) {
     app.quit();
   });
 
-  app.on('window-all-closed', () => {
+  app.on('before-quit', () => { if (updateCheckTimer) clearInterval(updateCheckTimer); });
+
+app.on('window-all-closed', () => {
     app.quit();
   });
 }
