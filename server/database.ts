@@ -98,23 +98,90 @@ export class SqliteStore {
     );
   }
 
+  /** Conserva licencia y secreto local al reemplazar la base. */
+  private readProtectedMeta(): { key: string; value: string }[] {
+    return (this.db.prepare("SELECT key, value FROM app_meta WHERE key LIKE 'license_%' OR key = 'session_secret'").all() as Row[])
+      .map((row) => ({ key: String(row.key), value: String(row.value) }));
+  }
+
+  private configureConnection(): void {
+    this.db.exec('PRAGMA journal_mode = WAL;');
+    this.db.exec('PRAGMA synchronous = FULL;');
+    this.db.exec('PRAGMA foreign_keys = ON;');
+    this.db.exec('PRAGMA busy_timeout = 5000;');
+  }
+
+  private validateBackupFile(filePath: string): void {
+    if (!fs.existsSync(filePath) || !fs.statSync(filePath).isFile()) throw new Error('El archivo seleccionado no existe.');
+    const candidate = new DatabaseSync(filePath);
+    try {
+      const integrity = candidate.prepare('PRAGMA integrity_check').all() as Row[];
+      if (integrity.length !== 1 || String(integrity[0].integrity_check) !== 'ok') throw new Error('El respaldo está dañado: no superó la comprobación de integridad.');
+      const tables = new Set((candidate.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as Row[]).map((row) => String(row.name)));
+      const required = ['app_meta', 'settings', 'auth_account', 'revoked_sessions', 'clients', 'certifications', 'rates', 'templates', 'audit_logs'];
+      const missing = required.filter((name) => !tables.has(name));
+      if (missing.length) throw new Error('El archivo no es compatible con CertificacionesVE. Faltan tablas: ' + missing.join(', '));
+      const settings = candidate.prepare('SELECT COUNT(*) AS n FROM settings WHERE id = 1').get() as Row;
+      if (Number(settings.n) !== 1) throw new Error('El respaldo no contiene la configuración principal del despacho.');
+    } finally { candidate.close(); }
+  }
+
   /** Consolida el WAL para que una copia/backup posterior sea más sencilla. */
   checkpointWal(): void {
     this.db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
   }
 
-  /** Exporta una copia consistente mediante SQLite, no copiando archivos WAL a mano. */
+  /** Exporta una copia consistente mediante SQLite. */
   backupTo(destinationPath: string): void {
     const destination = path.resolve(destinationPath);
-    if (destination === this.filePath) {
-      throw new Error('El respaldo no puede sobrescribir la base de datos activa.');
-    }
-    if (fs.existsSync(destination)) {
-      throw new Error('El archivo de respaldo ya existe; use otro nombre.');
-    }
+    if (destination === this.filePath) throw new Error('El respaldo no puede sobrescribir la base activa.');
+    if (fs.existsSync(destination)) throw new Error('El archivo de respaldo ya existe; use otro nombre.');
     fs.mkdirSync(path.dirname(destination), { recursive: true });
     const escapedPath = destination.replace(/'/g, "''");
     this.db.exec(`VACUUM INTO '${escapedPath}'`);
+  }
+
+  /** Restaura una copia compatible conservando licencia e identidad del equipo. */
+  restoreFromBackup(sourcePath: string): void {
+    const source = path.resolve(sourcePath);
+    if (source === this.filePath) throw new Error('Seleccione un archivo distinto de la base activa.');
+    this.validateBackupFile(source);
+    const protectedMeta = this.readProtectedMeta();
+    const suffix = new Date().toISOString().replace(/[:.]/g, '-');
+    const stagingPath = this.filePath + '.restore-' + crypto.randomUUID() + '.tmp';
+    const rollbackPath = this.filePath + '.pre-restore-' + suffix + '.sqlite3';
+    fs.copyFileSync(source, stagingPath);
+    this.validateBackupFile(stagingPath);
+    this.checkpointWal();
+    this.db.close();
+    try {
+      fs.renameSync(this.filePath, rollbackPath);
+      fs.renameSync(stagingPath, this.filePath);
+      this.db = new DatabaseSync(this.filePath);
+      this.configureConnection();
+      for (const item of protectedMeta) this.setMeta(item.key, item.value);
+      const integrity = this.integrityCheck();
+      if (integrity.length !== 1 || integrity[0] !== 'ok') throw new Error('La base restaurada no superó la comprobación final.');
+    } catch (error) {
+      try { this.db.close(); } catch {}
+      try { fs.rmSync(this.filePath, { force: true }); } catch {}
+      if (fs.existsSync(rollbackPath)) fs.renameSync(rollbackPath, this.filePath);
+      this.db = new DatabaseSync(this.filePath);
+      this.configureConnection();
+      throw error;
+    } finally { try { fs.rmSync(stagingPath, { force: true }); } catch {} }
+  }
+
+  /** Restablece datos y credenciales sin eliminar la licencia de este equipo. */
+  resetToFactory(): void {
+    const protectedMeta = this.readProtectedMeta();
+    this.transaction(() => {
+      this.db.exec('DELETE FROM clients; DELETE FROM certifications; DELETE FROM rates; DELETE FROM templates; DELETE FROM audit_logs; DELETE FROM settings; DELETE FROM auth_account; DELETE FROM revoked_sessions; DELETE FROM app_meta;');
+      this.saveSettings(INITIAL_SEED_DB.settings);
+      INITIAL_SEED_DB.templates.forEach((template, index) => this.insertTemplate(template, index));
+      for (const item of protectedMeta) this.setMeta(item.key, item.value);
+      this.setMeta('schema_version', '1');
+    });
   }
 
   private createSchema(): void {

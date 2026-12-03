@@ -360,3 +360,53 @@ test('el color azul predeterminado de versiones anteriores migra a vino tinto', 
     removeTempDir(dir);
   }
 });
+
+
+test('restoreFromBackup valida y restaura datos preservando la licencia local', () => {
+  const source = newStore();
+  const target = newStore();
+  const backupPath = path.join(source.dir, 'restore-source.sqlite3');
+  try {
+    source.store.setMeta('license_paid_token', 'token-del-respaldo');
+    source.store.insertClient(makeClient({ name: 'Cliente del respaldo' }));
+    source.store.backupTo(backupPath);
+
+    target.store.setMeta('license_paid_token', 'licencia-de-este-equipo');
+    target.store.setMeta('license_installation_id', 'equipo-actual');
+    target.store.insertClient(makeClient({ name: 'Cliente que será sustituido' }));
+    target.store.restoreFromBackup(backupPath);
+
+    assert.deepEqual(target.store.listClients().map((client) => client.name), ['Cliente del respaldo']);
+    assert.equal(target.store.getMeta('license_paid_token'), 'licencia-de-este-equipo');
+    assert.equal(target.store.getMeta('license_installation_id'), 'equipo-actual');
+    assert.deepEqual(target.store.integrityCheck(), ['ok']);
+  } finally {
+    source.store.close();
+    target.store.close();
+    removeTempDir(source.dir);
+    removeTempDir(target.dir);
+  }
+});
+
+test('resetToFactory elimina datos y credenciales pero conserva licencia del equipo', () => {
+  const { store, dir } = newStore();
+  try {
+    store.setMeta('license_paid_token', 'licencia-vitalicia');
+    store.setMeta('license_installation_id', 'equipo-actual');
+    store.setAuthAccount({ username: 'contador', passwordHash: 'hash', displayName: 'Contador', updatedAt: new Date().toISOString() });
+    store.insertClient(makeClient({ name: 'Cliente real' }));
+    store.insertCertification(makeCertification());
+    store.resetToFactory();
+
+    assert.deepEqual(store.listClients(), []);
+    assert.deepEqual(store.listCertifications(), []);
+    assert.equal(store.getAuthAccount(), null);
+    assert.equal(store.getMeta('license_paid_token'), 'licencia-vitalicia');
+    assert.equal(store.getMeta('license_installation_id'), 'equipo-actual');
+    assert.equal(store.getSettings().firmName, '');
+    assert.deepEqual(store.integrityCheck(), ['ok']);
+  } finally {
+    store.close();
+    removeTempDir(dir);
+  }
+});
