@@ -672,7 +672,7 @@ export default function App() {
   if (publicVerifyMode && !authToken) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col justify-between">
-        <header className="bg-[#0F2942] px-6 py-3.5 flex items-center justify-between gap-4 border-b border-white/10">
+        <header className="bg-[#6B1028] px-6 py-3.5 flex items-center justify-between gap-4 border-b border-white/10">
           <img
             src="/brand/logo-ve-dark.png"
             alt="CERTIFICACIONES VE"
@@ -681,7 +681,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setPublicVerifyMode(false)}
-            className="px-3.5 py-1.5 text-xs font-semibold bg-white text-[#0F2942] rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap"
+            className="px-3.5 py-1.5 text-xs font-semibold bg-white text-[#6B1028] rounded-md hover:bg-slate-100 cursor-pointer whitespace-nowrap"
           >
             Iniciar Sesión
           </button>
@@ -801,7 +801,7 @@ export default function App() {
 
       {/* Sidebar Desktop */}
       <aside className="no-print relative z-10 hidden lg:flex lg:w-64 lg:flex-col bg-[var(--surface-sidebar)] backdrop-blur-sm border-r border-[var(--sidebar-border)] shrink-0">
-        <div className="shrink-0 bg-[#0F2942] border-b border-white/10">
+        <div className="shrink-0 bg-[#6B1028] border-b border-white/10">
           <div className="h-16 px-4 flex items-center">
             <img
               src="/brand/logo-ve-dark.png"
@@ -838,7 +838,7 @@ export default function App() {
           <div className="flex items-center gap-3">
             <div
               aria-hidden="true"
-              className="w-9 h-9 rounded-full bg-[#0F2942] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/40 shrink-0"
+              className="w-9 h-9 rounded-full bg-[#6B1028] text-[#F1E3C2] flex items-center justify-center text-[11px] font-semibold border border-[#C9A34A]/40 shrink-0"
             >
               {initialsAvatar(authUser?.displayName || db.settings.accountantName)}
             </div>
@@ -882,7 +882,7 @@ export default function App() {
             onClick={() => setMobileMenuOpen(false)}
           />
           <aside className="relative w-64 bg-white h-full flex flex-col border-r border-slate-200 z-10">
-            <div className="pl-4 pr-3 h-16 bg-[#0F2942] flex items-center justify-between border-b border-white/10">
+            <div className="pl-4 pr-3 h-16 bg-[#6B1028] flex items-center justify-between border-b border-white/10">
               <img
                 src="/brand/logo-ve-dark.png"
                 alt="CERTIFICACIONES VE"
@@ -1090,9 +1090,9 @@ export default function App() {
                         key={typeKey}
                         type="button"
                         onClick={() => startNewCertification(typeKey)}
-                        className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#0F2942] hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#6B1028] hover:bg-slate-50 transition-colors cursor-pointer"
                       >
-                        <p className="text-xs font-semibold text-[#0F2942]">{label}</p>
+                        <p className="text-xs font-semibold text-[#6B1028]">{label}</p>
                         <p className="text-[11px] text-slate-500 mt-1">Iniciar expediente →</p>
                       </button>
                     )
@@ -1132,7 +1132,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('honorarios')}
-                      className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer whitespace-nowrap"
+                      className="text-xs font-medium text-[#6B1028] hover:underline cursor-pointer whitespace-nowrap"
                     >
                       Ir a Honorarios
                     </button>
@@ -1171,7 +1171,7 @@ export default function App() {
                             remainingVes,
                           }) => (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#0F2942] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#6B1028] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4 text-slate-800 max-w-[220px] truncate">
@@ -1209,7 +1209,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setActiveNav('honorarios')}
-                                  className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#6B1028] hover:underline cursor-pointer"
                                 >
                                   Gestionar cobro
                                 </button>
@@ -1235,12 +1235,12 @@ export default function App() {
                 <div className="lg:col-span-8 ui-card overflow-hidden">
                   <div className="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
                     <h2 className="text-sm font-semibold text-slate-900">
-                      Certificaciones Recientes
+                      Certificaciones registradas recientemente
                     </h2>
                     <button
                       type="button"
                       onClick={() => setActiveNav('certificaciones')}
-                      className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#6B1028] hover:underline cursor-pointer"
                     >
                       Ver todas
                     </button>
@@ -1258,11 +1258,17 @@ export default function App() {
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-200">
-                        {db.certifications.slice(0, 6).map((cert) => {
+                        {db.certifications.length === 0 ? (
+                          <tr>
+                            <td colSpan={6} className="py-8 px-4 text-center text-slate-500">
+                              Aún no hay certificaciones registradas. Cuando emita o guarde un expediente real, aparecerá aquí.
+                            </td>
+                          </tr>
+                        ) : db.certifications.slice(0, 6).map((cert) => {
                           const client = db.clients.find((c) => c.id === cert.clientId);
                           return (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#0F2942] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#6B1028] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4 text-slate-800 max-w-[180px] truncate">
@@ -1281,7 +1287,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setEditingCert({ cert, isNew: false })}
-                                  className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#6B1028] hover:underline cursor-pointer"
                                 >
                                   Abrir
                                 </button>
@@ -1300,7 +1306,7 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setActiveNav('auditoria')}
-                      className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                      className="text-xs font-medium text-[#6B1028] hover:underline cursor-pointer"
                     >
                       Bitácora
                     </button>
@@ -1428,7 +1434,7 @@ export default function App() {
                           const client = db.clients.find((c) => c.id === cert.clientId);
                           return (
                             <tr key={cert.id} className="hover:bg-slate-50/80">
-                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#0F2942] whitespace-nowrap">
+                              <td className="py-2.5 px-4 font-mono-num font-semibold text-[#6B1028] whitespace-nowrap">
                                 {cert.certificateNumber || cert.draftCode}
                               </td>
                               <td className="py-2.5 px-4">
@@ -1459,7 +1465,7 @@ export default function App() {
                                 <button
                                   type="button"
                                   onClick={() => setEditingCert({ cert, isNew: false })}
-                                  className="text-xs font-medium text-[#0F2942] hover:underline cursor-pointer"
+                                  className="text-xs font-medium text-[#6B1028] hover:underline cursor-pointer"
                                 >
                                   Abrir
                                 </button>
