@@ -1,0 +1,10 @@
+{
+  "name": "certificacionesve-telemetry-service",
+  "private": true,
+  "version": "1.0.0",
+  "description": "Receptor privado de telemetría de ciclo de vida con persistencia Turso",
+  "dependencies": {
+    "@libsql/client": "^0.15.15",
+    "@vercel/node": "^5.5.14"
+  }
+}
