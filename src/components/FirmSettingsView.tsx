@@ -32,7 +32,7 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
     ctx.lineWidth = 2.4;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#0f2942';
+    ctx.strokeStyle = '#6b1028';
     isDrawingRef.current = true;
   };
 
