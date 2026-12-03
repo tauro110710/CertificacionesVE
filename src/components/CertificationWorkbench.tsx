@@ -534,7 +534,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
             }
             className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer rounded-md border transition-colors ${
               isEditorFullscreen
-                ? 'bg-[#5b1220] text-white border-[#5b1220] hover:bg-[#460d18]'
+                ? 'bg-[#6b1028] text-white border-[#6b1028] hover:bg-[#851b38]'
                 : 'ui-btn-secondary'
             }`}
           >
