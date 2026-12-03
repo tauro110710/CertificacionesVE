@@ -1105,7 +1105,7 @@ export default function App() {
                         key={typeKey}
                         type="button"
                         onClick={() => startNewCertification(typeKey)}
-                        className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#0F2942] hover:bg-slate-50 transition-colors cursor-pointer"
+                        className="text-left p-3.5 border border-slate-200 bg-white/80 rounded-md hover:border-[#5b1220] hover:bg-slate-50 transition-colors cursor-pointer"
                       >
                         <p className="text-xs font-semibold text-[#5b1220]">{label}</p>
                         <p className="text-[11px] text-slate-500 mt-1">Iniciar expediente →</p>
