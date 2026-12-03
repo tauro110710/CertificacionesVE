@@ -348,7 +348,7 @@ test('el color azul predeterminado de versiones anteriores migra a vino tinto', 
       ...settings,
       stampConfig: { ...settings.stampConfig, inkColor: '#0F2942' },
     });
-    assert.equal(store.getSettings().stampConfig.inkColor, '#5b1220');
+    assert.equal(store.getSettings().stampConfig.inkColor, '#6b1028');
 
     store.saveSettings({
       ...settings,
