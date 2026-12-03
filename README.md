@@ -57,3 +57,15 @@ La aplicación se liga a `127.0.0.1` solamente. La CI verifica pruebas, compilac
 - El acceso público a la verificación de folios se mantiene disponible sin licencia.
 - No se realizan cobros automáticos al terminar la prueba.
 - Los datos del despacho y expedientes permanecen en SQLite local; solo se envía al CRM el identificador seudonimizado de instalación y la clave de licencia al activar.
+
+
+## API de telemetría anónima (opt-in técnico del servidor)
+
+El backend incluye `/api/telemetry/events` para registrar eventos de ciclo de vida:
+- `POST`: `install` y `first_launch`, con identificador seudónimo, versión y plataforma. Inserción idempotente por tipo e instalación.
+- `GET`: consulta administrativa con resumen y hasta 500 eventos. Requiere `Authorization: Bearer <TELEMETRY_ADMIN_TOKEN>`.
+- Persistencia en `data/telemetry.sqlite3` (o `TELEMETRY_DB_PATH`). En escritorio, la ruta predeterminada es local al proceso; en despliegues serverless debe configurarse almacenamiento persistente externo o volumen duradero.
+- Geo aproximada solo se completa si el proveedor de hosting aporta headers de país/región/ciudad. No se usa GPS ni se guarda la IP en claro; se conserva un hash de IP para deduplicación/diagnóstico.
+- No enviar nombres, clientes, expedientes, importes, credenciales ni actividad de módulos. La app todavía debe incorporar el cliente de envío y el aviso informativo para generar eventos desde instalaciones reales.
+
+Para habilitar la consulta administrativa, configurar `TELEMETRY_ADMIN_TOKEN` como secreto del entorno.
