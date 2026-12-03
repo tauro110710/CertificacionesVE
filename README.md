@@ -57,3 +57,20 @@ La aplicación se liga a `127.0.0.1` solamente. La CI verifica pruebas, compilac
 - El acceso público a la verificación de folios se mantiene disponible sin licencia.
 - No se realizan cobros automáticos al terminar la prueba.
 - Los datos del despacho y expedientes permanecen en SQLite local; solo se envía al CRM el identificador seudonimizado de instalación y la clave de licencia al activar.
+
+
+## Telemetría anónima integrada al CRM
+
+CertificacionesVE envía eventos mínimos de ciclo de vida directamente al endpoint existente de CRM-SICOVEN:
+`POST https://crm-sicoven.vercel.app/api/analytics/events`
+
+- Eventos: `install` (primera ejecución detectada después de instalar) y `first_launch` (primera apertura). Se generan una sola vez por instalación local y se reintentan si el envío falla.
+- El envío HTTPS es no bloqueante y no interrumpe la operación. La cola local se guarda en `userData/data/telemetry-state.json`.
+- El payload incluye código de producto, tipo de evento, identificador aleatorio de instalación, versión y plataforma. El CRM hashea el identificador antes de guardarlo y aplica idempotencia.
+- La ubicación aproximada (país/región/ciudad) solo se obtiene de encabezados del hosting Vercel si están disponibles. No se usa GPS ni se guarda la IP en claro.
+- No se transmiten nombres, clientes, expedientes, importes, credenciales, datos contables ni actividad de módulos.
+- La consulta y gestión se realiza desde el panel autenticado **CRM-SICOVEN → Analítica de productos**. Los datos se almacenan en Turso del CRM; no se crea un proyecto Vercel adicional ni una base de telemetría independiente.
+- La telemetría no valida licencias y no cambia la capacidad offline del sistema. El evento `install` se detecta al primer inicio, no en el instante exacto en que termina NSIS.
+
+La URL puede sobrescribirse en la build mediante `CERTIFICACIONESVE_TELEMETRY_URL`; no se requiere token secreto en el cliente.
+
