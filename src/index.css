@@ -1,5 +1,32 @@
 @import "tailwindcss";
 
+/* Compatibilidad visual: cualquier utilidad Tailwind azul heredada adopta
+   la paleta vino institucional sin alterar los colores semánticos de estado. */
+@theme {
+  --color-blue-50: #fff5f6;
+  --color-blue-100: #fce7eb;
+  --color-blue-200: #f7cbd4;
+  --color-blue-300: #eda2b2;
+  --color-blue-400: #dc7189;
+  --color-blue-500: #b94764;
+  --color-blue-600: #96304c;
+  --color-blue-700: #782039;
+  --color-blue-800: #5b142b;
+  --color-blue-900: #410d1e;
+  --color-blue-950: #2b0713;
+  --color-indigo-50: #fff5f6;
+  --color-indigo-100: #fce7eb;
+  --color-indigo-200: #f7cbd4;
+  --color-indigo-300: #eda2b2;
+  --color-indigo-400: #dc7189;
+  --color-indigo-500: #b94764;
+  --color-indigo-600: #96304c;
+  --color-indigo-700: #782039;
+  --color-indigo-800: #5b142b;
+  --color-indigo-900: #410d1e;
+  --color-indigo-950: #2b0713;
+}
+
 @layer base {
   :root,
   [data-theme="institutional"] {
@@ -18,23 +45,23 @@
     --sidebar-text: #475569;
     --sidebar-muted: #64748b;
     --sidebar-border: #e2e8f0;
-    --sidebar-active-bg: #fdf8f6;
-    --sidebar-active-text: #5b1220;
+    --sidebar-active-bg: #6b1028;
+    --sidebar-active-text: #ffffff;
 
     --text-main: #0f172a;
     --text-muted: #475569;
     --text-subtle: #64748b;
 
-    --accent-bg: #5b1220;
-    --accent-hover: #460d18;
+    --accent-bg: #6b1028;
+    --accent-hover: #851b38;
     --accent-fg: #ffffff;
-    --accent-link: #5b1220;
-    --accent-soft-bg: #fdf8f6;
+    --accent-link: #6b1028;
+    --accent-soft-bg: #f7e9ed;
 
     /* Identidad institucional CERTIFICACIONES VE */
-    --brand-navy: #5b1220;
-    --brand-navy-deep: #360913;
-    --brand-navy-soft: #7a182b;
+    --brand-navy: #6b1028;
+    --brand-navy-deep: #2b0713;
+    --brand-navy-soft: #8a1c3a;
     --brand-gold: #c9a34a;
     --brand-gold-soft: #f1e3c2;
     --brand-gold-ink: #8a6a24;
@@ -44,7 +71,7 @@
       #0033a0 33.33% 66.66%,
       #cf142b 66.66% 100%
     );
-    --shadow-card: 0 1px 2px rgba(91, 18, 32, 0.05), 0 14px 32px -26px rgba(91, 18, 32, 0.4);
+    --shadow-card: 0 1px 2px rgba(107, 16, 40, 0.05), 0 14px 32px -26px rgba(107, 16, 40, 0.35);
 
     --status-ok: #15803d;
     --status-warn: #b45309;
@@ -105,8 +132,8 @@
   border-radius: var(--radius-card);
   color: #f8fafc;
   background:
-    radial-gradient(120% 150% at 0% 0%, #7a182b 0%, #5b1220 45%, #360913 100%);
-  box-shadow: 0 24px 60px -40px rgba(54, 9, 19, 0.9);
+    radial-gradient(120% 150% at 0% 0%, #8a1c3a 0%, #6b1028 42%, #2b0713 100%);
+  box-shadow: 0 24px 60px -40px rgba(43, 7, 19, 0.9);
 }
 
 .ui-hero::after {
@@ -127,8 +154,8 @@
 }
 
 .ui-nav-active {
-  background-color: #ffffff;
-  color: var(--brand-navy);
+  background-color: var(--brand-navy);
+  color: #ffffff;
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--brand-gold);
 }
