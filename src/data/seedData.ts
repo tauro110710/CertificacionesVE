@@ -96,7 +96,7 @@ export const PRODUCTION_SETTINGS: FirmSettings = {
   signatureDataUrl: '',
   stampConfig: {
     shape: 'circular',
-    inkColor: '#5b1220',
+    inkColor: '#6b1028',
     topText: 'CONTADOR PÚBLICO COLEGIADO',
     centerText: '',
     bottomText: '',
