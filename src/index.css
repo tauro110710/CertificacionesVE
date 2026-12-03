@@ -18,23 +18,23 @@
     --sidebar-text: #475569;
     --sidebar-muted: #64748b;
     --sidebar-border: #e2e8f0;
-    --sidebar-active-bg: #f1f5f9;
-    --sidebar-active-text: #0f2942;
+    --sidebar-active-bg: #6b1028;
+    --sidebar-active-text: #ffffff;
 
     --text-main: #0f172a;
     --text-muted: #475569;
     --text-subtle: #64748b;
 
-    --accent-bg: #0f2942;
-    --accent-hover: #163a5c;
+    --accent-bg: #6b1028;
+    --accent-hover: #851b38;
     --accent-fg: #ffffff;
-    --accent-link: #0f2942;
-    --accent-soft-bg: #f1f5f9;
+    --accent-link: #6b1028;
+    --accent-soft-bg: #f7e9ed;
 
     /* Identidad institucional CERTIFICACIONES VE */
-    --brand-navy: #0f2942;
-    --brand-navy-deep: #081b2c;
-    --brand-navy-soft: #1b4b73;
+    --brand-navy: #6b1028;
+    --brand-navy-deep: #2b0713;
+    --brand-navy-soft: #8a1c3a;
     --brand-gold: #c9a34a;
     --brand-gold-soft: #f1e3c2;
     --brand-gold-ink: #8a6a24;
@@ -105,7 +105,7 @@
   border-radius: var(--radius-card);
   color: #f8fafc;
   background:
-    radial-gradient(120% 150% at 0% 0%, #1b4b73 0%, #123551 42%, #081b2c 100%);
+    radial-gradient(120% 150% at 0% 0%, #8a1c3a 0%, #123551 42%, #2b0713 100%);
   box-shadow: 0 24px 60px -40px rgba(8, 27, 44, 0.9);
 }
 
@@ -127,8 +127,8 @@
 }
 
 .ui-nav-active {
-  background-color: #ffffff;
-  color: var(--brand-navy);
+  background-color: var(--brand-navy);
+  color: #ffffff;
   font-weight: 600;
   box-shadow: inset 3px 0 0 var(--brand-gold);
 }
