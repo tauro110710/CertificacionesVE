@@ -29,7 +29,7 @@ function enqueueLifecycleTelemetry(dataDir) {
   if (!endpoint) return; // desactivada hasta configurar un receptor remoto real
   let target;
   try {
-    target = new URL(endpoint.replace(/\\/+$/, '') + '/events');
+    target = new URL(endpoint.replace(/\/+$/, '') + '/events');
     if (target.protocol !== 'https:') return;
   } catch {
     console.warn('[telemetry] TELEMETRY_API_BASE inválida; telemetría omitida.');
