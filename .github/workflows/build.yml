@@ -2,7 +2,7 @@ name: Build
 
 on:
   push:
-    branches: [main, feature/professional-services-catalog, feat/licensing-trial-48h]
+    branches: [main, feature/professional-services-catalog, feat/licensing-trial-48h, feat/anonymous-telemetry-api]
   pull_request:
     branches: [main]
   workflow_dispatch:
