@@ -20,7 +20,7 @@ const SERVER_BUNDLE = path.join(ROOT, 'build', 'server.cjs');
 let mainWindow = null;
 
 /**
- * Telemetría mínima y opcional por configuración. No contiene datos de clientes,
+ * Telemetría mínima enviada al endpoint de analítica del CRM. No contiene datos de clientes,
  * expedientes, montos, credenciales ni uso de módulos. El envío es no bloqueante.
  * install se mide en la primera ejecución (no desde el instalador NSIS).
  */
@@ -28,10 +28,10 @@ function enqueueLifecycleTelemetry(dataDir) {
   const endpoint = (process.env.CERTIFICACIONESVE_TELEMETRY_URL || 'https://crm-sicoven.vercel.app/api/analytics/events').trim();
   let target;
   try {
-    target = new URL(endpoint.replace(/\/+$/, '') + '/events');
+    target = new URL(endpoint);
     if (target.protocol !== 'https:') return;
   } catch {
-    console.warn('[telemetry] TELEMETRY_API_BASE inválida; telemetría omitida.');
+    console.warn('[telemetry] CERTIFICACIONESVE_TELEMETRY_URL inválida; telemetría omitida.');
     return;
   }
 
