@@ -335,7 +335,7 @@ export class SqliteStore {
     // Actualiza el color azul predeterminado de versiones anteriores sin
     // sobrescribir una tinta personalizada elegida por el contador.
     if (['#0f2942', '#1e3a8a'].includes(String(stampConfig.inkColor).toLowerCase())) {
-      stampConfig.inkColor = '#5b1220';
+      stampConfig.inkColor = '#6b1028';
     }
     return {
       ...defaults,
