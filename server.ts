@@ -22,6 +22,7 @@ import {
 } from './src/types';
 import { recalculateIncomeItems } from './src/utils/calculations';
 import { trialInstallationHash, verifyLicenseToken } from './server/licensing';
+import telemetryRouter from './server/telemetry';
 
 const PORT = Number(process.env.PORT || 3000);
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
@@ -488,6 +489,7 @@ async function startServer() {
   }
   const app = express();
   app.use(express.json({ limit: '5mb' }));
+  app.use('/api/telemetry', telemetryRouter);
 
   if (process.env.NODE_ENV === 'production') {
     app.use((_req, res, next) => {
