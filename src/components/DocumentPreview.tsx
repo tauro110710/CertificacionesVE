@@ -32,7 +32,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
     QRCode.toDataURL(verifyPayload, {
       width: 140,
       margin: 1,
-      color: { dark: '#0f2942', light: '#ffffff' },
+      color: { dark: '#5b1220', light: '#ffffff' },
     })
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(''));
@@ -95,7 +95,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
               dangerouslySetInnerHTML={{ __html: emblemSvg }}
             />
             <div className="min-w-0">
-              <p className="text-sm font-bold tracking-tight text-[#0F2942] uppercase leading-snug">
+              <p className="text-sm font-bold tracking-tight text-[#5b1220] uppercase leading-snug">
                 {settings.firmName}
               </p>
               <p className="text-xs text-slate-600 mt-0.5">
@@ -111,7 +111,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
             <p className="text-[10px] font-semibold tracking-wider text-slate-500 uppercase">
               N° de Control
             </p>
-            <p className="font-mono-num text-sm font-semibold text-[#0F2942] mt-0.5">
+            <p className="font-mono-num text-sm font-semibold text-[#5b1220] mt-0.5">
               {docNumber}
             </p>
           </div>
@@ -165,19 +165,19 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div>
               <p className="text-[11px] text-slate-500">Ingreso Neto Total (USD)</p>
-              <p className="font-mono-num text-base font-semibold text-[#0F2942] mt-0.5">
+              <p className="font-mono-num text-base font-semibold text-[#5b1220] mt-0.5">
                 USD {formatUSD(certification.totalNetUsd)}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-500">Equivalente en Bolívares</p>
-              <p className="font-mono-num text-base font-semibold text-[#0F2942] mt-0.5">
+              <p className="font-mono-num text-base font-semibold text-[#5b1220] mt-0.5">
                 Bs. {formatVES(certification.totalNetVes)}
               </p>
             </div>
             <div>
               <p className="text-[11px] text-slate-500">Promedio Mensual Neto</p>
-              <p className="font-mono-num text-base font-semibold text-[#0F2942] mt-0.5">
+              <p className="font-mono-num text-base font-semibold text-[#5b1220] mt-0.5">
                 USD {formatUSD(certification.monthlyAverageUsd)}
               </p>
             </div>
@@ -187,13 +187,13 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
         {/* Anexo I: Tabla de períodos */}
         {certification.incomeItems.length > 0 && (
           <div className="mb-6">
-            <h3 className="text-[11px] font-bold tracking-wider text-[#0F2942] uppercase mb-2">
+            <h3 className="text-[11px] font-bold tracking-wider text-[#5b1220] uppercase mb-2">
               Anexo I · Relación Detallada de Ingresos por Período
             </h3>
             <div className="border border-slate-200 rounded overflow-hidden bg-white/90">
               <table className="w-full text-left border-collapse text-xs">
                 <thead>
-                  <tr className="bg-[#0F2942] text-white text-[10px] uppercase tracking-wider">
+                  <tr className="bg-[#5b1220] text-white text-[10px] uppercase tracking-wider">
                     <th className="py-2 px-2.5 font-medium">Período</th>
                     <th className="py-2 px-2.5 font-medium">Concepto</th>
                     <th className="py-2 px-2.5 font-medium text-right">Tasa BCV</th>
@@ -241,7 +241,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
         {/* Anexo II: Documentos probatorios */}
         {certification.supportingDocuments.length > 0 && (
           <div className="mb-6">
-            <h3 className="text-[11px] font-bold tracking-wider text-[#0F2942] uppercase mb-1.5">
+            <h3 className="text-[11px] font-bold tracking-wider text-[#5b1220] uppercase mb-1.5">
               Anexo II · Documentos Probatorios Verificados
             </h3>
             <ul className="text-[11.5px] text-slate-600 space-y-1">
@@ -327,7 +327,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
                 referrerPolicy="no-referrer"
               />
             )}
-            <span className="font-mono-num text-[10px] font-semibold text-[#0F2942] mt-1">
+            <span className="font-mono-num text-[10px] font-semibold text-[#5b1220] mt-1">
               {certification.verificationCode}
             </span>
             <span className="text-[9.5px] text-slate-500">Verificación digital</span>
