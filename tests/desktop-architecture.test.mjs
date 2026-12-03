@@ -16,6 +16,10 @@ if (/window\.location\.origin/.test(preview)) failures.push('El QR no debe depen
 const remoteServices = Object.keys(pkg.dependencies || {}).filter(name => /firebase|vercel|supabase|google-genai/i.test(name));
 if (remoteServices.length) failures.push('Dependencias de servicios cloud detectadas en dependencias de runtime: ' + remoteServices.join(', '));
 
+if (!electron.includes('https://crm-sicoven.vercel.app/api/analytics/events')) failures.push('La telemetría de escritorio debe apuntar al endpoint existente del CRM.');
+if (!electron.includes("product_code: 'CERTIFICACIONESVE_DESKTOP'") || !electron.includes("event_type: eventType") || !electron.includes("installation_id: state.installationId")) failures.push('La telemetría debe identificar el producto y enviar solo evento e ID de instalación.');
+if (fs.existsSync('telemetry-service')) failures.push('No debe quedar un receptor de telemetría Vercel separado en este repositorio.');
+
 if (failures.length) {
   console.error('FALLO: Guardas de arquitectura escritorio/local:');
   failures.forEach(message => console.error('- ' + message));
