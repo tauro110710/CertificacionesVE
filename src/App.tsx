@@ -1018,7 +1018,7 @@ export default function App() {
                 <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
                   <div className="min-w-0">
                     <p className="ui-eyebrow text-[#E3C583]/85">Panel de control contable</p>
-                    <h1 className="ui-title mt-1.5 text-2xl font-semibold text-white md:text-[27px]">
+                    <h1 className="ui-title mt-1.5 text-2xl font-semibold !text-white md:text-[27px]">
                       {db.settings.firmName || 'CERTIFICACIONES VE'}
                     </h1>
                     <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#D8E4F0]/80">
