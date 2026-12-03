@@ -51,6 +51,7 @@ import { LoginView } from './components/LoginView';
 import { ProfessionalServicesView } from './components/ProfessionalServicesView';
 import { LicenseGate } from './components/LicenseGate';
 import { TrialBanner } from './components/TrialBanner';
+import { DatabaseMaintenance } from './components/DatabaseMaintenance';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -629,33 +630,59 @@ export default function App() {
   };
 
 
+  const createBackupDownload = async () => {
+    if (!authToken) throw new Error('La sesión no está disponible. Inicie sesión nuevamente.');
+    const response = await fetch('/api/database/backup', { headers: { Authorization: `Bearer ${authToken}` } });
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || 'No se pudo crear el respaldo SQLite.');
+    }
+    const blob = await response.blob();
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = url;
+    anchor.download = `CertificacionesVE-respaldo-${new Date().toISOString().slice(0, 10)}.sqlite3`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   const handleBackupDatabase = async () => {
-    if (!authToken) return;
     setBackupBusy(true);
     setBackupNotice(null);
     try {
-      const response = await fetch('/api/database/backup', {
-        headers: { Authorization: `Bearer ${authToken}` },
-      });
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error || 'No se pudo crear el respaldo SQLite.');
-      }
-      const blob = await response.blob();
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `CertificacionesVE-respaldo-${new Date().toISOString().slice(0, 10)}.sqlite3`;
-      document.body.appendChild(anchor);
-      anchor.click();
-      anchor.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      await createBackupDownload();
       setBackupNotice('Respaldo SQLite descargado. Guárdelo en un lugar seguro fuera del equipo.');
     } catch (err) {
       setBackupNotice(err instanceof Error ? err.message : 'Error al generar el respaldo local.');
     } finally {
       setBackupBusy(false);
     }
+  };
+
+  const handleRestoreDatabase = async (file: File) => {
+    if (!authToken) throw new Error('La sesión no está disponible. Inicie sesión nuevamente.');
+    const response = await fetch('/api/database/restore', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/octet-stream' },
+      body: file,
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'No se pudo restaurar el respaldo.');
+    await fetchBootstrap(authToken);
+  };
+
+  const handleFactoryReset = async () => {
+    if (!authToken) throw new Error('La sesión no está disponible. Inicie sesión nuevamente.');
+    const response = await fetch('/api/database/reset', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${authToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ confirmation: 'RESTABLECER' }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(data.error || 'No se pudo ejecutar el reset de fábrica.');
+    window.location.reload();
   };
 
   if (loading) {
@@ -1577,10 +1604,14 @@ export default function App() {
 
           {/* CONFIGURACIÓN */}
           {activeNav === 'configuracion' && (
-            <FirmSettingsView
-              settings={db.settings}
-              onSaveSettings={handleSaveSettings}
-            />
+            <div className="space-y-6">
+              <FirmSettingsView settings={db.settings} onSaveSettings={handleSaveSettings} />
+              <DatabaseMaintenance
+                onCreateBackup={createBackupDownload}
+                onRestoreBackup={handleRestoreDatabase}
+                onFactoryReset={handleFactoryReset}
+              />
+            </div>
           )}
         </main>
       </div>

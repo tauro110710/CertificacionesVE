@@ -758,8 +758,43 @@ async function startServer() {
     }
   });
 
+  // Restaura un respaldo SQLite validado; primero guarda una copia automática del estado actual.
+  app.post('/api/database/restore', requireAuth, express.raw({ type: 'application/octet-stream', limit: '200mb' }), (req, res) => {
+    if (!Buffer.isBuffer(req.body) || req.body.length < 100) return res.status(400).json({ error: 'El archivo está vacío o no se pudo leer.' });
+    const backupDir = path.join(path.dirname(store.filePath), 'backups');
+    const tag = new Date().toISOString().replace(/[:.]/g, '-');
+    const safetyPath = path.join(backupDir, 'CertificacionesVE-automatico-antes-restaurar-' + tag + '.sqlite3');
+    const uploadPath = path.join(os.tmpdir(), 'certve-restore-' + crypto.randomUUID() + '.sqlite3');
+    try {
+      fs.mkdirSync(backupDir, { recursive: true });
+      store.backupTo(safetyPath);
+      fs.writeFileSync(uploadPath, req.body, { flag: 'wx' });
+      store.restoreFromBackup(uploadPath);
+      appendAudit({ action: 'Base SQLite Restaurada', entityType: 'configuracion', entityId: 'sqlite-restore', entityLabel: 'Respaldo SQLite', actor: store.getSettings().accountantName || 'Sistema', details: 'Respaldo validado y restaurado. Copia automática previa: ' + path.basename(safetyPath) + '.' });
+      res.json({ ok: true, message: 'Respaldo restaurado. La licencia de este equipo se conservó.', safetyBackup: path.basename(safetyPath) });
+    } catch (err) {
+      console.error('[restore] Error restaurando SQLite:', err);
+      res.status(400).json({ error: err instanceof Error ? err.message : 'No se pudo restaurar el respaldo.' });
+    } finally { try { fs.rmSync(uploadPath, { force: true }); } catch {} }
+  });
 
-
+  // Reset destructivo con confirmación escrita, confirmación UI y copia automática previa.
+  app.post('/api/database/reset', requireAuth, (req, res) => {
+    if (req.body?.confirmation !== 'RESTABLECER') return res.status(400).json({ error: 'Confirmación inválida. Escriba RESTABLECER.' });
+    const backupDir = path.join(path.dirname(store.filePath), 'backups');
+    const tag = new Date().toISOString().replace(/[:.]/g, '-');
+    const safetyPath = path.join(backupDir, 'CertificacionesVE-automatico-antes-reset-' + tag + '.sqlite3');
+    try {
+      fs.mkdirSync(backupDir, { recursive: true });
+      store.backupTo(safetyPath);
+      store.resetToFactory();
+      appendAudit({ action: 'Restablecimiento de Fábrica', entityType: 'configuracion', entityId: 'sqlite-factory-reset', entityLabel: 'SQLite local', actor: 'Sistema', details: 'Base local restablecida. Licencia preservada. Copia previa: ' + path.basename(safetyPath) + '.' });
+      res.json({ ok: true, message: 'Base restablecida. La licencia permanece activa; configure nuevamente el acceso.', safetyBackup: path.basename(safetyPath) });
+    } catch (err) {
+      console.error('[reset] Error en reset de fábrica:', err);
+      res.status(500).json({ error: err instanceof Error ? err.message : 'No se pudo restablecer la base de datos.' });
+    }
+  });
 
   // ------------------------------------------------------------- clients
 
