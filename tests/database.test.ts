@@ -410,3 +410,36 @@ test('resetToFactory elimina datos y credenciales pero conserva licencia del equ
     removeTempDir(dir);
   }
 });
+
+
+test('restoreFromBackup conserva la base activa si falla el primer movimiento del archivo', () => {
+  const source = newStore();
+  const target = newStore();
+  const backupPath = path.join(source.dir, 'restore-failure-source.sqlite3');
+  const originalRenameSync = fs.renameSync;
+  let injectedFailure = false;
+  try {
+    source.store.insertClient(makeClient({ name: 'Cliente del archivo de respaldo' }));
+    source.store.backupTo(backupPath);
+    target.store.insertClient(makeClient({ name: 'Cliente que debe conservarse' }));
+
+    fs.renameSync = ((oldPath: fs.PathLike, newPath: fs.PathLike) => {
+      if (!injectedFailure && String(newPath).includes('.pre-restore-')) {
+        injectedFailure = true;
+        throw new Error('Fallo simulado al mover la base original');
+      }
+      return originalRenameSync(oldPath, newPath);
+    }) as typeof fs.renameSync;
+
+    assert.throws(() => target.store.restoreFromBackup(backupPath), /Fallo simulado/);
+    assert.equal(injectedFailure, true);
+    assert.deepEqual(target.store.listClients().map((client) => client.name), ['Cliente que debe conservarse']);
+    assert.deepEqual(target.store.integrityCheck(), ['ok']);
+  } finally {
+    fs.renameSync = originalRenameSync;
+    source.store.close();
+    target.store.close();
+    removeTempDir(source.dir);
+    removeTempDir(target.dir);
+  }
+});
