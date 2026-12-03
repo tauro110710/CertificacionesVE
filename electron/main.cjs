@@ -19,6 +19,68 @@ const SERVER_BUNDLE = path.join(ROOT, 'build', 'server.cjs');
 
 let mainWindow = null;
 
+/**
+ * Telemetría mínima y opcional por configuración. No contiene datos de clientes,
+ * expedientes, montos, credenciales ni uso de módulos. El envío es no bloqueante.
+ * install se mide en la primera ejecución (no desde el instalador NSIS).
+ */
+function enqueueLifecycleTelemetry(dataDir) {
+  const endpoint = (process.env.TELEMETRY_API_BASE || '').trim();
+  if (!endpoint) return; // desactivada hasta configurar un receptor remoto real
+  let target;
+  try {
+    target = new URL(endpoint.replace(/\\/+$/, '') + '/events');
+    if (target.protocol !== 'https:') return;
+  } catch {
+    console.warn('[telemetry] TELEMETRY_API_BASE inválida; telemetría omitida.');
+    return;
+  }
+
+  const stateFile = path.join(dataDir, 'telemetry-state.json');
+  let state = {};
+  try { state = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch {}
+  if (!state.installationId) state.installationId = require('crypto').randomUUID();
+  if (!Array.isArray(state.pending)) state.pending = [];
+  for (const eventType of ['install', 'first_launch']) {
+    if (!state.queued || !state.queued[eventType]) {
+      state.pending.push({
+        eventType,
+        installationId: state.installationId,
+        appVersion: app.getVersion(),
+        platform: process.platform,
+      });
+      state.queued = { ...(state.queued || {}), [eventType]: true };
+    }
+  }
+  try { fs.writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 }); } catch (err) {
+    console.warn('[telemetry] No se pudo guardar la cola local:', err.message);
+    return;
+  }
+
+  const sendNext = () => {
+    const event = state.pending[0];
+    if (!event) return;
+    const body = Buffer.from(JSON.stringify(event));
+    const req = require('https').request(target, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'content-length': body.length },
+      timeout: 5000,
+    }, (res) => {
+      res.resume();
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        state.pending.shift();
+        try { fs.writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 }); } catch {}
+        if (state.pending.length) sendNext();
+      }
+    });
+    req.on('timeout', () => req.destroy());
+    req.on('error', () => {}); // se reintenta en la próxima apertura
+    req.end(body);
+  };
+  sendNext();
+}
+
+
 /** Pide al sistema un puerto libre para no chocar con otros programas. */
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -135,6 +197,7 @@ async function bootstrap() {
   // Datos del despacho en la carpeta del usuario, nunca dentro de Archivos de programa.
   const dataDir = path.join(app.getPath('userData'), 'data');
   fs.mkdirSync(dataDir, { recursive: true });
+  enqueueLifecycleTelemetry(dataDir);
   process.env.NODE_ENV = 'production';
   process.env.SQLITE_DB_PATH = path.join(dataDir, 'SQLite.sqlite3');
   process.env.SQLITE_LEGACY_JSON_PATH = path.join(dataDir, 'atesta-db.json');
