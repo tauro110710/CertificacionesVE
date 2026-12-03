@@ -52,6 +52,7 @@ import { ProfessionalServicesView } from './components/ProfessionalServicesView'
 import { LicenseGate } from './components/LicenseGate';
 import { TrialBanner } from './components/TrialBanner';
 import { DatabaseMaintenance } from './components/DatabaseMaintenance';
+import { ModuleHelp } from './components/ModuleHelp';
 
 function initialsAvatar(name: string): string {
   const parts = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -797,6 +798,7 @@ export default function App() {
   if (editingCert) {
     return (
       <div className="min-h-screen bg-slate-50 flex flex-col relative">
+        <ModuleHelp moduleId="cert-editor" floating />
         <CertificationWorkbench
           initialCertification={editingCert.cert}
           isNew={editingCert.isNew}
@@ -992,8 +994,8 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
-
+          <div className="flex items-center gap-3 shrink-0">
+            <ModuleHelp moduleId={activeNav} />
             <button
               type="button"
               onClick={() => startNewCertification('ingresos_personales')}
