@@ -52,6 +52,15 @@ function enqueueLifecycleTelemetry(dataDir) {
       state.queued = { ...(state.queued || {}), [eventType]: true };
     }
   }
+  // One app_launch heartbeat per execution, with persistent queue/retry like lifecycle events.
+  state.pending.push({
+    product_code: 'CERTIFICACIONESVE_DESKTOP',
+    event_type: 'app_launch',
+    installation_id: state.installationId,
+    app_version: app.getVersion(),
+    platform: process.platform,
+  });
+
   try { fs.writeFileSync(stateFile, JSON.stringify(state), { mode: 0o600 }); } catch (err) {
     console.warn('[telemetry] No se pudo guardar la cola local:', err.message);
     return;
