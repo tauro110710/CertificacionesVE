@@ -25,8 +25,7 @@ let mainWindow = null;
  * install se mide en la primera ejecución (no desde el instalador NSIS).
  */
 function enqueueLifecycleTelemetry(dataDir) {
-  const endpoint = (process.env.TELEMETRY_API_BASE || '').trim();
-  if (!endpoint) return; // desactivada hasta configurar un receptor remoto real
+  const endpoint = (process.env.CERTIFICACIONESVE_TELEMETRY_URL || 'https://crm-sicoven.vercel.app/api/analytics/events').trim();
   let target;
   try {
     target = new URL(endpoint.replace(/\/+$/, '') + '/events');
@@ -44,9 +43,10 @@ function enqueueLifecycleTelemetry(dataDir) {
   for (const eventType of ['install', 'first_launch']) {
     if (!state.queued || !state.queued[eventType]) {
       state.pending.push({
-        eventType,
-        installationId: state.installationId,
-        appVersion: app.getVersion(),
+        product_code: 'CERTIFICACIONESVE_DESKTOP',
+        event_type: eventType,
+        installation_id: state.installationId,
+        app_version: app.getVersion(),
         platform: process.platform,
       });
       state.queued = { ...(state.queued || {}), [eventType]: true };
