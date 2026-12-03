@@ -69,3 +69,8 @@ El backend incluye `/api/telemetry/events` para registrar eventos de ciclo de vi
 - No enviar nombres, clientes, expedientes, importes, credenciales ni actividad de módulos. Electron ya incorpora una cola local mínima para `install` y `first_launch`. Ambos se generan en la primera ejecución de la app (no durante el paso NSIS de instalación), se envían solo si `TELEMETRY_API_BASE` está configurada con un endpoint HTTPS y se reintentan en la siguiente apertura si falla la conexión. La cola usa un UUID aleatorio persistido en `userData/data/telemetry-state.json`; no consulta MachineGuid ni GPS. Configurar `TELEMETRY_API_BASE` como URL base del receptor y `TELEMETRY_ADMIN_TOKEN` en el servidor. La telemetría queda desactivada por defecto mientras no se configure un receptor remoto.
 
 Para habilitar la consulta administrativa, configurar `TELEMETRY_ADMIN_TOKEN` como secreto del entorno.
+
+
+## Receptor remoto Vercel + Turso
+
+Se añadió el subproyecto independiente `telemetry-service/` para desplegar el receptor en Vercel con Root Directory `telemetry-service`. Guarda eventos en una base Turso dedicada y ofrece POST/GET en `/api/telemetry/events`. Requiere configurar `TURSO_DATABASE_URL`, `TURSO_AUTH_TOKEN` y `TELEMETRY_ADMIN_TOKEN` en Vercel; no se han inventado ni incluido secretos. Instrucciones: [telemetry-service/README.md](telemetry-service/README.md). El servicio todavía debe ser creado/configurado y desplegado en la cuenta Vercel del propietario antes de activar la telemetría en un instalador público.
