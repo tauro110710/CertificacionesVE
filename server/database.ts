@@ -154,22 +154,48 @@ export class SqliteStore {
     this.validateBackupFile(stagingPath);
     this.checkpointWal();
     this.db.close();
+
+    // No se toca la base activa hasta que el archivo original se haya movido
+    // correctamente. Esto evita borrar datos si falla el primer rename.
+    let originalMoved = false;
     try {
       fs.renameSync(this.filePath, rollbackPath);
+      originalMoved = true;
       fs.renameSync(stagingPath, this.filePath);
       this.db = new DatabaseSync(this.filePath);
       this.configureConnection();
       for (const item of protectedMeta) this.setMeta(item.key, item.value);
       const integrity = this.integrityCheck();
-      if (integrity.length !== 1 || integrity[0] !== 'ok') throw new Error('La base restaurada no superó la comprobación final.');
+      if (integrity.length !== 1 || integrity[0] !== 'ok') {
+        throw new Error('La base restaurada no superó la comprobación final.');
+      }
     } catch (error) {
       try { this.db.close(); } catch {}
-      try { fs.rmSync(this.filePath, { force: true }); } catch {}
-      if (fs.existsSync(rollbackPath)) fs.renameSync(rollbackPath, this.filePath);
+
+      if (originalMoved) {
+        try {
+          if (!fs.existsSync(rollbackPath)) {
+            throw new Error('No se encuentra la copia de recuperación: ' + rollbackPath);
+          }
+          fs.rmSync(this.filePath, { force: true });
+          fs.renameSync(rollbackPath, this.filePath);
+        } catch (rollbackError) {
+          throw new Error(
+            'Falló la restauración y no se pudo recuperar automáticamente la base original. ' +
+            'Conserve el archivo de recuperación ' + rollbackPath + '. Detalle: ' +
+            (rollbackError instanceof Error ? rollbackError.message : String(rollbackError))
+          );
+        }
+      }
+
+      // Si falló el primer rename, el archivo original nunca se movió y debe
+      // permanecer intacto. En ambos casos se vuelve a abrir la base recuperada.
       this.db = new DatabaseSync(this.filePath);
       this.configureConnection();
       throw error;
-    } finally { try { fs.rmSync(stagingPath, { force: true }); } catch {} }
+    } finally {
+      try { fs.rmSync(stagingPath, { force: true }); } catch {}
+    }
   }
 
   /** Restablece datos y credenciales sin eliminar la licencia de este equipo. */
