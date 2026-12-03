@@ -112,7 +112,7 @@ export const ProfessionalServicesView: React.FC = () => {
           <div className="lg:col-span-7 ui-card p-5 space-y-4">
             <div>
               <p className="ui-eyebrow">{selected.category}</p>
-              <h2 className="text-lg font-semibold text-[#0F2942] mt-1">{selected.name}</h2>
+              <h2 className="text-lg font-semibold text-[#6B1028] mt-1">{selected.name}</h2>
               <p className="text-sm text-slate-600 mt-2">{selected.description}</p>
             </div>
 
