@@ -20,6 +20,9 @@ if (!electron.includes('https://crm-sicoven.vercel.app/api/analytics/events')) f
 if (!electron.includes("product_code: 'CERTIFICACIONESVE_DESKTOP'") || !electron.includes("event_type: eventType") || !electron.includes("installation_id: state.installationId")) failures.push('La telemetría debe identificar el producto y enviar solo evento e ID de instalación.');
 if (fs.existsSync('telemetry-service')) failures.push('No debe quedar un receptor de telemetría Vercel separado en este repositorio.');
 
+if (/(?:^|[^?])\.unref\s*\(/m.test(electron)) failures.push('Toda llamada unref debe tolerar handles nulos mediante safeUnref.');
+if (!electron.includes('function safeUnref(handle)')) failures.push('El proceso principal debe usar safeUnref para handles opcionales.');
+
 if (failures.length) {
   console.error('FALLO: Guardas de arquitectura escritorio/local:');
   failures.forEach(message => console.error('- ' + message));
