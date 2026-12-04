@@ -1471,11 +1471,9 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                         Registrar Abono / Pago
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                        <input
-                          type="text"
-                          inputMode="decimal"
+                        <MoneyInput
                           value={payAmountUsd}
-                          onChange={(e) => setPayAmountUsd(e.target.value)}
+                          onChange={(amount) => setPayAmountUsd(String(amount))}
                           placeholder="Monto USD"
                           className="ui-input px-2.5 py-1.5 text-xs font-mono-num"
                         />
