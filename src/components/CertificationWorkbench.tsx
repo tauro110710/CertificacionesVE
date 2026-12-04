@@ -433,6 +433,15 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
     }
   };
 
+  const handleDownloadDocx = async () => {
+    if (!currentClient) return;
+    generateCertificationDocx(cert, currentClient, settings);
+    if (!isNewRecord && cert.status === 'emitida') {
+      await onLogReprint(cert.id);
+      setCert((prev) => ({ ...prev, reprintCount: (prev.reprintCount || 0) + 1 }));
+    }
+  };
+
   const handleDiscard = async () => {
     if (isNewRecord) {
       onClose();
@@ -585,7 +594,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => { if (currentClient) generateCertificationDocx(cert, currentClient, settings); }}
+            onClick={handleDownloadDocx}
             className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download className="w-3.5 h-3.5" />
