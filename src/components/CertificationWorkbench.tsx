@@ -367,7 +367,10 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
 
   const handleIssue = async () => {
     if (cert.catalogCode) { const entry=CERTIFICATION_CATALOG.find(x=>x.code===cert.catalogCode); const errors=entry?validateCatalogData(entry,cert.catalogData||{}):['No se reconoce el código de ficha.']; if(errors.length){setFeedback({type:'err',text:errors.join(' · ')});setActiveTab('datos');return;} if(!cert.draftBodyText.trim()){setFeedback({type:'err',text:'Prepare la redacción desde la ficha y revísela antes de emitir.'});setActiveTab('datos');return;} }
-    if (cert.totalNetUsd <= 0 && cert.totalNetVes <= 0) {
+    // Las fichas especializadas PN/PJ pueden certificar balances, inventarios,
+    // procedimientos u otras cifras que no son ingresos personales. El control
+    // de monto de ingresos solo aplica al flujo clásico.
+    if (!cert.catalogCode && cert.totalNetUsd <= 0 && cert.totalNetVes <= 0) {
       setFeedback({
         type: 'err',
         text: 'Debe registrar al menos un ingreso calculado antes de emitir la certificación oficial.',
