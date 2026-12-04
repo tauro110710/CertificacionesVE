@@ -124,6 +124,10 @@ export interface Certification {
   verificationCode: string; // Código único para QR y verificación
   clientId: string;
   type: CertificationType;
+  /** Código del catálogo ampliado; vacío para el flujo clásico de ingresos. */
+  catalogCode?: string;
+  /** Datos estructurados del encargo, persistidos junto al expediente en SQLite. */
+  catalogData?: Record<string, unknown>;
   status: CertificationStatus;
   title: string;
   normativeRef: string;

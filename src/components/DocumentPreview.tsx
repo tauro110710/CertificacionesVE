@@ -7,6 +7,7 @@ import {
   CERTIFICATION_TYPE_LABELS,
   CONVERSION_RULE_LABELS,
 } from '../types';
+import { CERTIFICATION_CATALOG_BY_CODE } from '../data/certificationCatalog';
 import { formatDateSpanish, formatRate, formatUSD, formatVES } from '../utils/numberToWords';
 import { buildStampSvgString } from '../utils/stampSvg';
 import { buildFccpvEmblemSvg } from '../utils/fccpvEmblem';
@@ -123,7 +124,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
             {certification.title}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            {CERTIFICATION_TYPE_LABELS[certification.type]} · Normativa: {certification.normativeRef}
+            {certification.catalogCode ? CERTIFICATION_CATALOG_BY_CODE[certification.catalogCode]?.name || 'Certificación especializada' : CERTIFICATION_TYPE_LABELS[certification.type]} · Normativa: {certification.normativeRef}
           </p>
         </div>
 
@@ -146,7 +147,8 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
           )}
         </div>
 
-        {/* Cuadro Resumen */}
+        {/* Cuadro de ingresos solo aplica al flujo clásico; fichas especializadas muestran sus cálculos en el cuerpo. */}
+        {!certification.catalogCode && (
         <div className="my-6 border border-slate-200 bg-slate-50/85 rounded p-4">
           <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 mb-3 border-b border-slate-200 text-[11px] text-slate-600">
             <span>
@@ -183,9 +185,10 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
             </div>
           </div>
         </div>
+        )}
 
         {/* Anexo I: Tabla de períodos */}
-        {certification.incomeItems.length > 0 && (
+        {!certification.catalogCode && certification.incomeItems.length > 0 && (
           <div className="mb-6">
             <h3 className="text-[11px] font-bold tracking-wider text-[#6b1028] uppercase mb-2">
               Anexo I · Relación Detallada de Ingresos por Período

@@ -10,6 +10,7 @@ import {
 import { formatDateSpanish, formatRate, formatUSD, formatVES } from './numberToWords';
 import { renderStampToPngDataUrl } from './stampSvg';
 import { renderFccpvWatermarkPng } from './fccpvEmblem';
+import { CERTIFICATION_CATALOG_BY_CODE } from '../data/certificationCatalog';
 
 function drawTricolorStripe(doc: jsPDF, pageWidth: number) {
   const thirdW = pageWidth / 3;
@@ -178,7 +179,7 @@ export async function generateCertificationPdf(
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
   const subtitleLines: string[] = doc.splitTextToSize(
-    `${CERTIFICATION_TYPE_LABELS[cert.type]} · Normativa: ${cert.normativeRef}`,
+    `${cert.catalogCode ? CERTIFICATION_CATALOG_BY_CODE[cert.catalogCode]?.name || 'Certificación especializada' : CERTIFICATION_TYPE_LABELS[cert.type]} · Normativa: ${cert.normativeRef}`,
     contentWidth
   );
   doc.text(subtitleLines, pageWidth / 2, y, { align: 'center' });
@@ -217,6 +218,9 @@ export async function generateCertificationPdf(
 
   y += 2;
 
+  // Las fichas PN/PJ usan resultados propios en el cuerpo; no mostrar el resumen de ingresos clásico.
+  if (!cert.catalogCode) {
+  // Fichas especializadas ya presentan sus cálculos dentro del cuerpo redactado.
   // --- RESUMEN FINANCIERO CERTIFICADO ---
   const metaText = `Período: ${formatDateSpanish(cert.periodStart)} al ${formatDateSpanish(
     cert.periodEnd
@@ -268,6 +272,7 @@ export async function generateCertificationPdf(
   });
 
   y += summaryBoxH + 7;
+  }
 
   // --- ANEXO I: TABLA DE PERÍODOS ---
   const drawTableHeader = () => {
@@ -284,7 +289,7 @@ export async function generateCertificationPdf(
     y += 6.5;
   };
 
-  if (cert.incomeItems.length > 0) {
+  if (!cert.catalogCode && cert.incomeItems.length > 0) {
     if (y + 22 > pageHeight - footerReserve) {
       addNewPage();
     }

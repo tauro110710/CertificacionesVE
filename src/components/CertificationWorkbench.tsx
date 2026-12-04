@@ -41,6 +41,8 @@ import {
   findRateForDate,
   recalculateIncomeItems,
   round2,
+  parseMoneyInput,
+  formatMoneyInput,
 } from '../utils/calculations';
 import {
   formatRate,
@@ -50,8 +52,12 @@ import {
   montoEnLetrasVES,
 } from '../utils/numberToWords';
 import { generateCertificationPdf } from '../utils/pdfGenerator';
+import { generateCertificationDocx } from '../utils/docxGenerator';
+import MoneyInput from './MoneyInput';
 import { DocumentPreview } from './DocumentPreview';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
+import { CERTIFICATION_CATALOG, validateCatalogData, calculateCatalogSummary } from '../data/certificationCatalog';
+import { CatalogCertificationForm } from './CatalogCertificationForm';
 
 interface WorkbenchProps {
   initialCertification: Certification;
@@ -197,6 +203,8 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
     setCert((prev) => ({
       ...prev,
       type: nextType,
+      catalogCode: undefined,
+      catalogData: undefined,
       title: tpl ? tpl.headerTitle : prev.title,
       normativeRef: tpl ? tpl.normativeRef : prev.normativeRef,
     }));
@@ -361,7 +369,11 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
   };
 
   const handleIssue = async () => {
-    if (cert.totalNetUsd <= 0 && cert.totalNetVes <= 0) {
+    if (cert.catalogCode) { const entry=CERTIFICATION_CATALOG.find(x=>x.code===cert.catalogCode); const errors=entry?validateCatalogData(entry,cert.catalogData||{}):['No se reconoce el código de ficha.']; if(errors.length){setFeedback({type:'err',text:errors.join(' · ')});setActiveTab('datos');return;} if(!cert.draftBodyText.trim()){setFeedback({type:'err',text:'Prepare la redacción desde la ficha y revísela antes de emitir.'});setActiveTab('datos');return;} }
+    // Las fichas especializadas PN/PJ pueden certificar balances, inventarios,
+    // procedimientos u otras cifras que no son ingresos personales. El control
+    // de monto de ingresos solo aplica al flujo clásico.
+    if (!cert.catalogCode && cert.totalNetUsd <= 0 && cert.totalNetVes <= 0) {
       setFeedback({
         type: 'err',
         text: 'Debe registrar al menos un ingreso calculado antes de emitir la certificación oficial.',
@@ -417,7 +429,26 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
 
   const handleDownloadPdf = async () => {
     if (!currentClient) return;
+    if (cert.catalogCode && !cert.draftBodyText.trim()) {
+      setFeedback({ type: 'err', text: 'Prepare la redacción desde la ficha antes de exportar el documento.' });
+      setActiveTab('datos');
+      return;
+    }
     await generateCertificationPdf(cert, currentClient, settings);
+    if (!isNewRecord && cert.status === 'emitida') {
+      await onLogReprint(cert.id);
+      setCert((prev) => ({ ...prev, reprintCount: (prev.reprintCount || 0) + 1 }));
+    }
+  };
+
+  const handleDownloadDocx = async () => {
+    if (!currentClient) return;
+    if (cert.catalogCode && !cert.draftBodyText.trim()) {
+      setFeedback({ type: 'err', text: 'Prepare la redacción desde la ficha antes de exportar el documento.' });
+      setActiveTab('datos');
+      return;
+    }
+    generateCertificationDocx(cert, currentClient, settings);
     if (!isNewRecord && cert.status === 'emitida') {
       await onLogReprint(cert.id);
       setCert((prev) => ({ ...prev, reprintCount: (prev.reprintCount || 0) + 1 }));
@@ -454,7 +485,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
       });
       return;
     }
-    const amt = Number(payAmountUsd);
+    const amt = parseMoneyInput(payAmountUsd);
     if (!amt || amt <= 0) return;
     const today = new Date().toISOString().slice(0, 10);
     const rate = findRateForDate(rates, today).usdToVes;
@@ -573,6 +604,14 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>Descargar PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadDocx}
+            className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Descargar DOCX</span>
           </button>
 
           {!isLocked && (
@@ -865,6 +904,17 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
               </div>
             )}
 
+                <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
+                  <label className="block text-xs font-semibold mb-1">Catálogo ampliado de encargos (PN / PJ)</label>
+                  <select disabled={isLocked} className="ui-input w-full px-3 py-2 text-xs" value={cert.catalogCode || ''} onChange={e=>{const entry=CERTIFICATION_CATALOG.find(x=>x.code===e.target.value);setCert(prev=>({...prev,catalogCode:entry?.code||undefined,catalogData:entry?{}:undefined,...(entry?{incomeItems:[],totalGrossUsd:0,totalGrossVes:0,totalDeductionsUsd:0,totalDeductionsVes:0,totalNetUsd:0,totalNetVes:0,monthlyAverageUsd:0,monthlyAverageVes:0,appliedSummaryRate:0}:{}),type:entry?.party==='juridica'?'ingresos_comerciales':'ingresos_personales',title:entry?.name||'CERTIFICACIÓN DE INGRESOS PERSONALES',normativeRef:entry?.norm||'NIEA 4410 / NIER-VEN'}));}}>
+                    <option value="">Flujo clásico de certificación de ingresos</option>
+                    <optgroup label="Personas Naturales">{CERTIFICATION_CATALOG.filter(x=>x.party==='natural').map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</optgroup>
+                    <optgroup label="Personas Jurídicas">{CERTIFICATION_CATALOG.filter(x=>x.party==='juridica').map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</optgroup>
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">Elija una ficha especializada para mostrar campos y soportes propios. El expediente, borrador, folio, PDF, historial y honorarios siguen conectados al circuito habitual.</p>
+                </div>
+                {cert.catalogCode && (()=>{const entry=CERTIFICATION_CATALOG.find(x=>x.code===cert.catalogCode);return entry?<CatalogCertificationForm entry={entry} data={cert.catalogData||{}} disabled={isLocked} onChange={data=>setCert(prev=>({...prev,catalogData:data}))} onPrepare={()=>{const data=cert.catalogData||{};const sections=entry.fields.map(f=>{const v=data[f.key];if(v===undefined||v===''||(Array.isArray(v)&&v.length===0))return '';const value=Array.isArray(v)?v.map(row=>Object.entries(row as Record<string,unknown>).map(([k,x])=>k+': '+String(x)).join(' | ')).join('\n'):String(v);return f.label+': '+value;}).filter(Boolean);const text=[entry.name+' ('+entry.code+')','Cliente: '+(currentClient?.name||''),'Identificación: '+(currentClient?.taxId||''),'Norma de referencia: '+entry.norm,'Finalidad: '+entry.purpose,'Datos y resultados aportados:',...sections,'','Moneda de captura: '+String(data.currencyCode||'USD'),'Tasa referencial: '+String(data.exchangeRate||'no indicada')+' Bs/USD; fecha: '+String(data.exchangeRateDate||'no indicada'),'Fuente de tasa: '+String(data.exchangeRateSource||'Referencial'),'Cálculos auxiliares:',...calculateCatalogSummary(entry,data).map(x=>x.label+': '+x.value+' ('+x.unit+')'+(Number(data.exchangeRate)>0&&data.exchangeRateDate&&x.unit!=='unidades'?' | equivalencia: '+(String(data.currencyCode||'USD')==='USD'?'Bs. '+(x.value*Number(data.exchangeRate)).toFixed(2):'USD '+(x.value/Number(data.exchangeRate)).toFixed(2)):'') ),'','Soportes declarados: '+entry.evidence.join(', '),'Alcance y limitaciones: '+entry.scopeWarning,'','Borrador sujeto a revisión, evidencia suficiente y validación profesional.'].join('\n\n');setCert(prev=>({...prev,title:entry.name,normativeRef:entry.norm,draftBodyText:text,closingClause:'Se emite en '+(cert.city||settings.city)+' a fecha '+cert.issuanceDate+' para '+(cert.recipient||'el destinatario indicado')+'. El profesional debe validar alcance, soporte y normativa antes de emitir.'}));setActiveTab('redaccion');setFeedback({type:'ok',text:'Redacción preliminar preparada desde la ficha. Revise y ajuste antes de emitir.'});}}/>:null})()}
+
             {/* TAB 2: CÁLCULO DE INGRESOS */}
             {activeTab === 'ingresos' && (
               <div className="space-y-4">
@@ -979,46 +1029,13 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                               </select>
                             </td>
                             <td className="py-2 px-2">
-                              <input
-                                disabled={isLocked}
-                                type="number"
-                                step="0.01"
-                                value={item.originalAmount}
-                                onChange={(e) =>
-                                  handleUpdateIncomeRow(item.id, {
-                                    originalAmount: Number(e.target.value),
-                                  })
-                                }
-                                className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right"
-                              />
+                              <MoneyInput disabled={isLocked} value={item.originalAmount} onChange={(value) => handleUpdateIncomeRow(item.id, { originalAmount: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right" />
                             </td>
                             <td className="py-2 px-2">
-                              <input
-                                disabled={isLocked}
-                                type="number"
-                                step="0.01"
-                                value={item.deductionAmount}
-                                onChange={(e) =>
-                                  handleUpdateIncomeRow(item.id, {
-                                    deductionAmount: Number(e.target.value),
-                                  })
-                                }
-                                className="ui-input w-20 px-2 py-1 text-xs font-mono-num text-right"
-                              />
+                              <MoneyInput disabled={isLocked} value={item.deductionAmount} onChange={(value) => handleUpdateIncomeRow(item.id, { deductionAmount: value })} className="ui-input w-20 px-2 py-1 text-xs font-mono-num text-right" />
                             </td>
                             <td className="py-2 px-2">
-                              <input
-                                disabled={isLocked || cert.conversionRule !== 'manual'}
-                                type="number"
-                                step="0.0001"
-                                value={item.appliedRate}
-                                onChange={(e) =>
-                                  handleUpdateIncomeRow(item.id, {
-                                    appliedRate: Number(e.target.value),
-                                  })
-                                }
-                                className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60"
-                              />
+                              <MoneyInput disabled={isLocked || cert.conversionRule !== 'manual'} value={item.appliedRate} decimals={4} onChange={(value) => handleUpdateIncomeRow(item.id, { appliedRate: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60" />
                             </td>
                             <td className="py-2 px-2.5 text-right font-mono-num font-medium text-[var(--text-main)] whitespace-nowrap">
                               {formatUSD(item.usdEquivalent - item.deductionUsd)}
@@ -1210,16 +1227,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                                 <option value="USD">USD</option>
                                 <option value="VES">VES</option>
                               </select>
-                              <input
-                                disabled={isLocked}
-                                type="number"
-                                step="0.01"
-                                value={doc.amount}
-                                onChange={(e) =>
-                                  handleUpdateDocument(doc.id, { amount: Number(e.target.value) })
-                                }
-                                className="ui-input w-full px-2 py-1.5 text-xs font-mono-num text-right"
-                              />
+                              <MoneyInput disabled={isLocked} value={doc.amount} onChange={(value) => handleUpdateDocument(doc.id, { amount: value })} className="ui-input w-full px-2 py-1.5 text-xs font-mono-num text-right" />
                             </div>
                           </div>
                           <div>
@@ -1427,22 +1435,17 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                       <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                         Honorario Pactado (USD)
                       </label>
-                      <input
+                      <MoneyInput
                         disabled={cert.status === 'anulada'}
-                        type="number"
-                        step="0.01"
                         value={cert.fee.agreedAmountUsd}
-                        onChange={(e) => {
-                          const usd = Number(e.target.value);
-                          setCert((prev) => ({
-                            ...prev,
-                            fee: {
-                              ...prev.fee,
-                              agreedAmountUsd: usd,
-                              agreedAmountVes: round2(usd * prev.appliedSummaryRate),
-                            },
-                          }));
-                        }}
+                        onChange={(usd) => setCert((prev) => ({
+                          ...prev,
+                          fee: {
+                            ...prev.fee,
+                            agreedAmountUsd: usd,
+                            agreedAmountVes: round2(usd * prev.appliedSummaryRate),
+                          },
+                        }))}
                         className="ui-input w-full px-3 py-1.5 text-xs font-mono-num disabled:opacity-60"
                       />
                     </div>
@@ -1468,11 +1471,9 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                         Registrar Abono / Pago
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
-                        <input
-                          type="number"
-                          step="0.01"
+                        <MoneyInput
                           value={payAmountUsd}
-                          onChange={(e) => setPayAmountUsd(e.target.value)}
+                          onChange={(amount) => setPayAmountUsd(String(amount))}
                           placeholder="Monto USD"
                           className="ui-input px-2.5 py-1.5 text-xs font-mono-num"
                         />

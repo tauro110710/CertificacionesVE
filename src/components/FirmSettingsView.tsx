@@ -274,11 +274,11 @@ export const FirmSettingsView: React.FC<FirmSettingsViewProps> = ({
                   Próximo Consecutivo
                 </label>
                 <input
-                  type="number"
-                  min={1}
-                  value={draft.nextSequence}
+                  type="text"
+                  inputMode="numeric"
+                  value={String(draft.nextSequence)}
                   onChange={(e) =>
-                    setDraft({ ...draft, nextSequence: Math.max(1, Number(e.target.value)) })
+                    setDraft({ ...draft, nextSequence: Math.max(1, Math.trunc(Number(e.target.value) || 1)) })
                   }
                   className="ui-input w-full px-3 py-1.5 text-xs font-mono-num"
                 />

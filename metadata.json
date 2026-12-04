@@ -1,5 +1,5 @@
 {
   "name": "Certificaciones VE",
-  "description": "Software especializado para contadores públicos y firmas profesionales que automatiza la elaboración, cálculo, documentación, emisión y verificación de certificaciones de ingresos en USD y Bolívares, con persistencia exclusiva en SQLite local.",
+  "description": "Software profesional de escritorio para contadores públicos y firmas: expedientes, cálculos, documentos y emisión de certificaciones PN/PJ, con persistencia exclusiva en SQLite local.",
   "requestFramePermissions": []
 }

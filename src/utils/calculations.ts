@@ -158,6 +158,11 @@ export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+export function roundTo(n: number, decimals = 2): number {
+  const factor = 10 ** decimals;
+  return Math.round((n + Number.EPSILON) * factor) / factor;
+}
+
 export function compileTemplateText(
   template: CertificationTemplate,
   cert: Certification,
@@ -214,4 +219,35 @@ export function compileTemplateText(
     output = output.split(key).join(val);
   }
   return output;
+}
+
+/** Parses Venezuelan/US money text without losing decimal intent. Accepts 12.345,50, 12345.50, 12,345.50 and 12.345. */
+export function parseMoneyInput(value: unknown, decimals = 2): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? roundTo(value, decimals) : 0;
+  let text = String(value ?? '').trim().replace(/[^0-9,.-]/g, '');
+  if (!text || text === '-' || text === '.' || text === ',') return 0;
+  const dot = text.lastIndexOf('.');
+  const comma = text.lastIndexOf(',');
+  if (dot >= 0 && comma >= 0) {
+    const decimal = dot > comma ? '.' : ',';
+    const thousands = decimal === '.' ? ',' : '.';
+    text = text.split(thousands).join('').replace(decimal, '.');
+  } else if (comma >= 0) {
+    const tail = text.length - comma - 1;
+    text = tail === 3 && comma > 0 ? text.split(',').join('') : text.replace(',', '.');
+  } else if (dot >= 0) {
+    const parts = text.split('.');
+    const tail = parts[parts.length - 1].length;
+    if (parts.length > 2 || (tail === 3 && parts[0].length > 0)) {
+      text = parts.join('');
+    }
+  }
+  const parsed = Number(text);
+  return Number.isFinite(parsed) ? roundTo(parsed, decimals) : 0;
+}
+
+/** Formats money as es-VE, retaining a plain editable string in inputs. */
+export function formatMoneyInput(value: unknown, decimals = 2): string {
+  const amount = parseMoneyInput(value, decimals);
+  return new Intl.NumberFormat('es-VE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(amount);
 }

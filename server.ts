@@ -21,6 +21,7 @@ import {
   CONVERSION_RULE_LABELS,
 } from './src/types';
 import { recalculateIncomeItems } from './src/utils/calculations';
+import { CERTIFICATION_CATALOG, validateCatalogData } from './src/data/certificationCatalog';
 import { trialInstallationHash, verifyLicenseToken } from './server/licensing';
 
 const PORT = Number(process.env.PORT || 3000);
@@ -910,7 +911,7 @@ async function startServer() {
       entityId: cert.id,
       entityLabel: cert.draftCode,
       actor: store.getSettings().accountantName,
-      details: `Nuevo expediente de certificación (${CERTIFICATION_TYPE_LABELS[cert.type]}) para ${client.name}.`,
+      details: `Nuevo expediente de certificación (${cert.catalogCode ? `${cert.catalogCode} · ${cert.title}` : CERTIFICATION_TYPE_LABELS[cert.type]}) para ${client.name}.`,
     });
     res.status(201).json({ certification: cert, auditLogs });
   });
@@ -961,19 +962,28 @@ async function startServer() {
     // Emission uses the saved draft as the single source of truth; do not accept
     // client-side edits or financial overrides at the moment a folio is issued.
     const issued = recomputeCertificationFinancials(normalizeCertification({}, existing));
-    if (!(issued.totalNetUsd > 0 || issued.totalNetVes > 0)) {
-      return res.status(400).json({
-        error:
-          'No puede emitirse una certificación sin ingresos calculados: el monto neto debe ser mayor a cero.',
-      });
-    }
-    // El folio certifica cifras en USD y su contravalor en bolívares: emitir sin
-    // una tasa BCV vigente dejaría el documento con montos en Bs. en cero.
-    if (!(issued.totalNetVes > 0) || !(issued.appliedSummaryRate > 0)) {
-      return res.status(400).json({
-        error:
-          'No puede emitirse una certificación sin tasa BCV aplicada. Actualice la tasa desde «Tasas BCV» y vuelva a calcular los montos.',
-      });
+    if (issued.catalogCode) {
+      const catalogEntry = CERTIFICATION_CATALOG.find((entry) => entry.code === issued.catalogCode);
+      const catalogErrors = catalogEntry
+        ? validateCatalogData(catalogEntry, issued.catalogData ?? {})
+        : ['No se reconoce el código de ficha del catálogo.'];
+      if (catalogErrors.length) {
+        return res.status(400).json({ error: catalogErrors.join(' · ') });
+      }
+    } else {
+      if (!(issued.totalNetUsd > 0 || issued.totalNetVes > 0)) {
+        return res.status(400).json({
+          error:
+            'No puede emitirse una certificación sin ingresos calculados: el monto neto debe ser mayor a cero.',
+        });
+      }
+      // El flujo clásico de ingresos necesita tasa BCV para expresar el monto en Bs.
+      if (!(issued.totalNetVes > 0) || !(issued.appliedSummaryRate > 0)) {
+        return res.status(400).json({
+          error:
+            'No puede emitirse una certificación sin tasa BCV aplicada. Actualice la tasa desde «Tasas BCV» y vuelva a calcular los montos.',
+        });
+      }
     }
     if (!issued.draftBodyText.trim()) {
       return res.status(400).json({
