@@ -29,3 +29,10 @@ test('movimientos de inventario calcula saldo y reporta diferencia contra conteo
  assert.equal(out.find(x=>x.label==='Existencia final calculada')?.value,23);
  assert.equal(out.find(x=>x.label==='Diferencia calculada − capturada')?.value,1);
 });
+
+test('compilación EEFF ofrece comprobación de cuadre y resultado de apoyo',()=>{
+ const entry=CERTIFICATION_CATALOG.find(x=>x.code==='PJ-COMP-EEFF')!;
+ const out=calculateCatalogSummary(entry,{position:[{group:'Activo',current:100},{group:'Pasivo',current:40},{group:'Patrimonio',current:60}],results:[{group:'Ingreso',current:90},{group:'Gasto',current:30}]});
+ assert.equal(out.find(x=>x.label.includes('Diferencia de cuadre'))?.value,0);
+ assert.equal(out.find(x=>x.label.includes('Ingresos − gastos'))?.value,60);
+});
