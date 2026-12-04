@@ -30,6 +30,14 @@ test('movimientos de inventario calcula saldo y reporta diferencia contra conteo
  assert.equal(out.find(x=>x.label==='Diferencia calculada − capturada')?.value,1);
 });
 
+test('las tablas obligatorias rechazan filas vacías y permiten omitir tablas opcionales',()=>{
+ const entry=CERTIFICATION_CATALOG.find(x=>x.code==='PN-BAL-PERS')!;
+ const emptyAssets=validateCatalogData(entry,{cutoff:'2026-12-01',assets:[{category:'',description:'',book:'',market:'',support:''}],notes:'criterio'});
+ assert.ok(emptyAssets.some(x=>x.includes('datos de cada fila')));
+ const validAssets=validateCatalogData(entry,{cutoff:'2026-12-01',assets:[{category:'Vivienda',description:'Casa',book:'100',market:'120',support:'Título'}],debts:[],notes:'criterio'});
+ assert.deepEqual(validAssets,[]);
+});
+
 test('compilación EEFF ofrece comprobación de cuadre y resultado de apoyo',()=>{
  const entry=CERTIFICATION_CATALOG.find(x=>x.code==='PJ-COMP-EEFF')!;
  const out=calculateCatalogSummary(entry,{position:[{group:'Activo',current:100},{group:'Pasivo',current:40},{group:'Patrimonio',current:60}],results:[{group:'Ingreso',current:90},{group:'Gasto',current:30}]});
