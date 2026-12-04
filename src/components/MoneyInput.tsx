@@ -1,0 +1,44 @@
+import React, { useEffect, useState } from 'react';
+import { formatMoneyInput, parseMoneyInput } from '../utils/calculations';
+
+type Props = {
+  value: number | string;
+  onChange: (value: number) => void;
+  className?: string;
+  disabled?: boolean;
+  placeholder?: string;
+  inputMode?: 'decimal' | 'numeric';
+  decimals?: number;
+};
+
+/** Editable free-text amount; keeps the user's keystrokes intact, then normalizes on blur. */
+export default function MoneyInput({ value, onChange, className, disabled, placeholder, inputMode = 'decimal' }: Props) {
+  const [draft, setDraft] = useState(String(value ?? ''));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) setDraft(value === '' ? '' : formatMoneyInput(value));
+  }, [value, focused]);
+
+  return (
+    <input
+      type="text"
+      inputMode={inputMode}
+      value={draft}
+      disabled={disabled}
+      placeholder={placeholder}
+      className={className}
+      onFocus={() => setFocused(true)}
+      onChange={(e) => {
+        setDraft(e.target.value);
+        onChange(parseMoneyInput(e.target.value));
+      }}
+      onBlur={() => {
+        setFocused(false);
+        const amount = parseMoneyInput(draft);
+        onChange(amount);
+        setDraft(draft.trim() === '' ? '' : formatMoneyInput(amount));
+      }}
+    />
+  );
+}
