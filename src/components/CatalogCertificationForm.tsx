@@ -49,7 +49,7 @@ function FieldControl({
                         col.kind === 'currency' ? (
                           <MoneyInput disabled={disabled} value={String(row[col.key] ?? '')} onChange={amount => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: amount } : item))} className={cls} />
                         ) : (
-                          <input disabled={disabled} type={col.kind === 'date' ? 'date' : 'text'} value={String(row[col.key] ?? '')} className={cls} onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))} />
+                          <input disabled={disabled} type={col.kind === 'date' ? 'date' : 'text'} inputMode={col.kind === 'number' ? 'decimal' : undefined} value={String(row[col.key] ?? '')} className={cls} onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))} />
                         )
                       )}
                     </td>
