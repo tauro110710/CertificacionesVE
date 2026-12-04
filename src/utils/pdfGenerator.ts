@@ -9,7 +9,7 @@ import {
 } from '../types';
 import { formatDateSpanish, formatRate, formatUSD, formatVES } from './numberToWords';
 import { renderStampToPngDataUrl } from './stampSvg';
-import { renderFccpvWatermarkPng } from './fccpvEmblem';
+import { renderFccpvWatermarkPng } from './fccpvEmblem';\nimport { CERTIFICATION_CATALOG_BY_CODE } from '../data/certificationCatalog';
 
 function drawTricolorStripe(doc: jsPDF, pageWidth: number) {
   const thirdW = pageWidth / 3;
@@ -178,7 +178,7 @@ export async function generateCertificationPdf(
   doc.setFontSize(8.5);
   doc.setTextColor(71, 85, 105);
   const subtitleLines: string[] = doc.splitTextToSize(
-    `${CERTIFICATION_TYPE_LABELS[cert.type]} · Normativa: ${cert.normativeRef}`,
+    `${cert.catalogCode ? CERTIFICATION_CATALOG_BY_CODE[cert.catalogCode]?.name || 'Certificación especializada' : CERTIFICATION_TYPE_LABELS[cert.type]} · Normativa: ${cert.normativeRef}`,
     contentWidth
   );
   doc.text(subtitleLines, pageWidth / 2, y, { align: 'center' });
