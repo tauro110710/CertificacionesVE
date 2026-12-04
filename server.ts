@@ -911,7 +911,7 @@ async function startServer() {
       entityId: cert.id,
       entityLabel: cert.draftCode,
       actor: store.getSettings().accountantName,
-      details: `Nuevo expediente de certificación (${CERTIFICATION_TYPE_LABELS[cert.type]}) para ${client.name}.`,
+      details: `Nuevo expediente de certificación (${cert.catalogCode ? `${cert.catalogCode} · ${cert.title}` : CERTIFICATION_TYPE_LABELS[cert.type]}) para ${client.name}.`,
     });
     res.status(201).json({ certification: cert, auditLogs });
   });
