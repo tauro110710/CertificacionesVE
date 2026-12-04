@@ -5,7 +5,8 @@ type Props = {
   value: number | string;
   onChange: (value: number) => void;
   className?: string;
-  disabled?: boolean;\n  required?: boolean;
+  disabled?: boolean;
+  required?: boolean;
   placeholder?: string;
   inputMode?: 'decimal' | 'numeric';
   decimals?: number;
