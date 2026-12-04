@@ -9,7 +9,8 @@ import {
 } from '../types';
 import { formatDateSpanish, formatRate, formatUSD, formatVES } from './numberToWords';
 import { renderStampToPngDataUrl } from './stampSvg';
-import { renderFccpvWatermarkPng } from './fccpvEmblem';\nimport { CERTIFICATION_CATALOG_BY_CODE } from '../data/certificationCatalog';
+import { renderFccpvWatermarkPng } from './fccpvEmblem';
+import { CERTIFICATION_CATALOG_BY_CODE } from '../data/certificationCatalog';
 
 function drawTricolorStripe(doc: jsPDF, pageWidth: number) {
   const thirdW = pageWidth / 3;
