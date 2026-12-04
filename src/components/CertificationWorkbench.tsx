@@ -1434,22 +1434,17 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                       <label className="block text-[11px] text-[var(--text-muted)] mb-1">
                         Honorario Pactado (USD)
                       </label>
-                      <input
+                      <MoneyInput
                         disabled={cert.status === 'anulada'}
-                        type="text"
-                        inputMode="decimal"
-                        value={formatMoneyInput(cert.fee.agreedAmountUsd)}
-                        onChange={(e) => {
-                          const usd = parseMoneyInput(e.target.value);
-                          setCert((prev) => ({
-                            ...prev,
-                            fee: {
-                              ...prev.fee,
-                              agreedAmountUsd: usd,
-                              agreedAmountVes: round2(usd * prev.appliedSummaryRate),
-                            },
-                          }));
-                        }}
+                        value={cert.fee.agreedAmountUsd}
+                        onChange={(usd) => setCert((prev) => ({
+                          ...prev,
+                          fee: {
+                            ...prev.fee,
+                            agreedAmountUsd: usd,
+                            agreedAmountVes: round2(usd * prev.appliedSummaryRate),
+                          },
+                        }))}
                         className="ui-input w-full px-3 py-1.5 text-xs font-mono-num disabled:opacity-60"
                       />
                     </div>
