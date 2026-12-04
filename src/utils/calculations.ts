@@ -158,6 +158,11 @@ export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
 }
 
+export function roundTo(n: number, decimals = 2): number {
+  const factor = 10 ** decimals;
+  return Math.round((n + Number.EPSILON) * factor) / factor;
+}
+
 export function compileTemplateText(
   template: CertificationTemplate,
   cert: Certification,
