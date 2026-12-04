@@ -1,4 +1,4 @@
-<MoneyInput disabled={isLocked || cert.conversionRule !== 'manual'} value={item.appliedRate} onChange={(value) => handleUpdateIncomeRow(item.id, { appliedRate: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60" />import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -53,6 +53,7 @@ import {
 } from '../utils/numberToWords';
 import { generateCertificationPdf } from '../utils/pdfGenerator';
 import { generateCertificationDocx } from '../utils/docxGenerator';
+import MoneyInput from './MoneyInput';
 import { DocumentPreview } from './DocumentPreview';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
 import { CERTIFICATION_CATALOG, validateCatalogData, calculateCatalogSummary } from '../data/certificationCatalog';
