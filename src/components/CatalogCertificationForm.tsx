@@ -46,7 +46,7 @@ function FieldControl({
                           {(col.options || []).map(option => <option key={option} value={option}>{option}</option>)}
                         </select>
                       ) : (
-                        col.kind === 'currency' || col.kind === 'number' ? (
+                        col.kind === 'currency' ? (
                           <MoneyInput disabled={disabled} value={String(row[col.key] ?? '')} onChange={amount => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: amount } : item))} className={cls} />
                         ) : (
                           <input disabled={disabled} type={col.kind === 'date' ? 'date' : 'text'} value={String(row[col.key] ?? '')} className={cls} onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))} />
@@ -68,7 +68,8 @@ function FieldControl({
   }
   if (field.kind === 'textarea') return <textarea disabled={disabled} className={cls} rows={3} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   if (field.kind === 'boolean') return <input disabled={disabled} type="checkbox" checked={Boolean(value)} onChange={e => onChange(e.target.checked)} />;
-  if (field.kind === 'number' || field.kind === 'currency') return <MoneyInput disabled={disabled} className={cls} value={String(value ?? '')} onChange={amount => onChange(amount)} />;
+  if (field.kind === 'currency') return <MoneyInput disabled={disabled} className={cls} value={String(value ?? '')} onChange={amount => onChange(amount)} />;
+  if (field.kind === 'number') return <input disabled={disabled} className={cls} type="text" inputMode="decimal" value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
 }
 
