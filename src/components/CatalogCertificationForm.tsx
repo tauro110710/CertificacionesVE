@@ -97,7 +97,7 @@ export function CatalogCertificationForm({ entry, data, disabled, onChange, onPr
             </select>
           </label>
           <label className="text-xs">Tasa Bs. por USD
-            <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="text" inputMode="decimal" value={String(data.exchangeRate ?? '')} onChange={e => set('exchangeRate', parseMoneyInput(e.target.value))} />
+            <MoneyInput disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" value={String(data.exchangeRate ?? '')} onChange={amount => set('exchangeRate', amount)} />
           </label>
           <label className="text-xs">Fecha de tasa
             <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="date" value={rateDate} onChange={e => set('exchangeRateDate', e.target.value)} />
