@@ -34,4 +34,17 @@ test('monthly count includes both months and clamps reversed range to one',()=>{
   assert.equal(computeMonthsCount('2026-01','2026-03'),3);
   assert.equal(computeMonthsCount('2026-03','2026-01'),1);
 });
-\ntest('money input accepts US and Venezuelan separators and normalizes display',()=>{\n  assert.equal(parseMoneyInput('12345.50'),12345.5);\n  assert.equal(parseMoneyInput('12.345,50'),12345.5);\n  assert.equal(parseMoneyInput('12,345.50'),12345.5);\n  assert.equal(parseMoneyInput('12345,50'),12345.5);\n  assert.equal(formatMoneyInput('12345.50'),'12.345,50');\n});\n\ntest('exchange-rate text preserves four decimal places',()=>{\n  assert.equal(parseMoneyInput('56.8421',4),56.8421);\n  assert.equal(parseMoneyInput('56,8421',4),56.8421);\n  assert.equal(formatMoneyInput('56.8421',4),'56,8421');\n});\n
+
+test('money input accepts US and Venezuelan separators and normalizes display',()=>{
+  assert.equal(parseMoneyInput('12345.50'),12345.5);
+  assert.equal(parseMoneyInput('12.345,50'),12345.5);
+  assert.equal(parseMoneyInput('12,345.50'),12345.5);
+  assert.equal(parseMoneyInput('12345,50'),12345.5);
+  assert.equal(formatMoneyInput('12345.50'),'12.345,50');
+});
+
+test('exchange-rate text preserves four decimal places',()=>{
+  assert.equal(parseMoneyInput('56.8421',4),56.8421);
+  assert.equal(parseMoneyInput('56,8421',4),56.8421);
+  assert.equal(formatMoneyInput('56.8421',4),'56,8421');
+});
