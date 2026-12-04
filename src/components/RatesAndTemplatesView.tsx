@@ -7,7 +7,8 @@ import {
   ExchangeRate,
   CERTIFICATION_TYPE_LABELS,
 } from '../types';
-import { findRateForDate, parseMoneyInput, formatMoneyInput } from '../utils/calculations';\nimport MoneyInput from './MoneyInput';
+import { findRateForDate, parseMoneyInput, formatMoneyInput } from '../utils/calculations';
+import MoneyInput from './MoneyInput';
 import { formatRate, formatUSD, formatVES } from '../utils/numberToWords';
 
 interface RatesViewProps {
