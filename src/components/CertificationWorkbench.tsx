@@ -1028,46 +1028,13 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                               </select>
                             </td>
                             <td className="py-2 px-2">
-                              <input
-                                disabled={isLocked}
-                                type="text"
-                                inputMode="decimal"
-                                value={formatMoneyInput(item.originalAmount)}
-                                onChange={(e) =>
-                                  handleUpdateIncomeRow(item.id, {
-                                    originalAmount: parseMoneyInput(e.target.value),
-                                  })
-                                }
-                                className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right"
-                              />
+                              <MoneyInput disabled={isLocked} value={item.originalAmount} onChange={(value) => handleUpdateIncomeRow(item.id, { originalAmount: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right" />
                             </td>
                             <td className="py-2 px-2">
-                              <input
-                                disabled={isLocked}
-                                type="text"
-                                inputMode="decimal"
-                                value={formatMoneyInput(item.deductionAmount)}
-                                onChange={(e) =>
-                                  handleUpdateIncomeRow(item.id, {
-                                    deductionAmount: parseMoneyInput(e.target.value),
-                                  })
-                                }
-                                className="ui-input w-20 px-2 py-1 text-xs font-mono-num text-right"
-                              />
+                              <MoneyInput disabled={isLocked} value={item.deductionAmount} onChange={(value) => handleUpdateIncomeRow(item.id, { deductionAmount: value })} className="ui-input w-20 px-2 py-1 text-xs font-mono-num text-right" />
                             </td>
                             <td className="py-2 px-2">
-                              <input
-                                disabled={isLocked || cert.conversionRule !== 'manual'}
-                                type="text"
-                                inputMode="decimal"
-                                value={formatMoneyInput(item.appliedRate)}
-                                onChange={(e) =>
-                                  handleUpdateIncomeRow(item.id, {
-                                    appliedRate: parseMoneyInput(e.target.value),
-                                  })
-                                }
-                                className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60"
-                              />
+                              <MoneyInput disabled={isLocked || cert.conversionRule !== 'manual'} value={item.appliedRate} onChange={(value) => handleUpdateIncomeRow(item.id, { appliedRate: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60" />
                             </td>
                             <td className="py-2 px-2.5 text-right font-mono-num font-medium text-[var(--text-main)] whitespace-nowrap">
                               {formatUSD(item.usdEquivalent - item.deductionUsd)}
@@ -1259,16 +1226,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                                 <option value="USD">USD</option>
                                 <option value="VES">VES</option>
                               </select>
-                              <input
-                                disabled={isLocked}
-                                type="text"
-                                inputMode="decimal"
-                                value={formatMoneyInput(doc.amount)}
-                                onChange={(e) =>
-                                  handleUpdateDocument(doc.id, { amount: parseMoneyInput(e.target.value) })
-                                }
-                                className="ui-input w-full px-2 py-1.5 text-xs font-mono-num text-right"
-                              />
+                              <MoneyInput disabled={isLocked} value={doc.amount} onChange={(value) => handleUpdateDocument(doc.id, { amount: value })} className="ui-input w-full px-2 py-1.5 text-xs font-mono-num text-right" />
                             </div>
                           </div>
                           <div>
