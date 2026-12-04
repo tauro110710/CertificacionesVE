@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {CERTIFICATION_CATALOG,validateCatalogData,calculateCatalogSummary} from '../src/data/certificationCatalog';
+import {parseMoneyInput,formatMoneyInput} from '../src/utils/calculations';
 
 test('catálogo PN/PJ contiene las once fichas solicitadas con códigos únicos',()=>{
  const codes=CERTIFICATION_CATALOG.map(x=>x.code);
@@ -43,4 +44,14 @@ test('compilación EEFF ofrece comprobación de cuadre y resultado de apoyo',()=
  const out=calculateCatalogSummary(entry,{position:[{group:'Activo',current:100},{group:'Pasivo',current:40},{group:'Patrimonio',current:60}],results:[{group:'Ingreso',current:90},{group:'Gasto',current:30}]});
  assert.equal(out.find(x=>x.label.includes('Diferencia de cuadre'))?.value,0);
  assert.equal(out.find(x=>x.label.includes('Ingresos − gastos'))?.value,60);
+});
+
+test('normaliza importes con formato venezolano y estadounidense sin incrementadores',()=>{
+ assert.equal(parseMoneyInput('12345.50'),12345.5);
+ assert.equal(parseMoneyInput('12.345,50'),12345.5);
+ assert.equal(parseMoneyInput('12,345.50'),12345.5);
+ assert.equal(parseMoneyInput('12345,50'),12345.5);
+ assert.equal(parseMoneyInput('12.345'),12345);
+ assert.equal(formatMoneyInput('12345.50'),'12.345,50');
+ assert.equal(formatMoneyInput('12.345,50'),'12.345,50');
 });
