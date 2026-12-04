@@ -17,7 +17,7 @@ import {
   PaymentMethod,
   CERTIFICATION_TYPE_LABELS,
 } from '../types';
-import { findRateForDate, round2 } from '../utils/calculations';
+import { findRateForDate, round2, parseMoneyInput, formatMoneyInput } from '../utils/calculations';
 import { formatDateSpanish, formatUSD, formatVES } from '../utils/numberToWords';
 import { generateCertificationPdf } from '../utils/pdfGenerator';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
@@ -95,7 +95,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
     const paid = cert.fee.payments.reduce((acc, p) => acc + p.amountUsd, 0);
     const rem = Math.max(0, round2(cert.fee.agreedAmountUsd - paid));
     setPayingCert(cert);
-    setAmountUsd(String(rem));
+    setAmountUsd(formatMoneyInput(rem));
     setReference('');
   };
 
@@ -104,7 +104,7 @@ export const FeesView: React.FC<FeesViewProps> = ({
     if (!payingCert) return;
     const today = new Date().toISOString().slice(0, 10);
     const rate = findRateForDate(rates, today).usdToVes;
-    const amt = Number(amountUsd);
+    const amt = parseMoneyInput(amountUsd);
     if (!amt || amt <= 0) {
       setPayError('El monto del abono debe ser mayor a cero.');
       return;
@@ -188,8 +188,8 @@ export const FeesView: React.FC<FeesViewProps> = ({
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Monto USD</label>
               <input
                 required
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={amountUsd}
                 onChange={(e) => setAmountUsd(e.target.value)}
                 className="ui-input w-full px-3 py-2 text-xs font-mono-num"
