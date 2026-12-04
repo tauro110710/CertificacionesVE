@@ -34,14 +34,26 @@ function FieldControl({
                 <tr key={i} className="border-t border-[var(--border-hairline)]">
                   {cols.map(col => (
                     <td key={col.key} className="p-1.5 min-w-[110px]">
-                      <input
-                        disabled={disabled}
-                        type={col.kind === 'date' ? 'date' : col.kind === 'currency' || col.kind === 'number' ? 'number' : 'text'}
-                        step={col.kind === 'currency' ? '0.01' : 'any'}
-                        value={String(row[col.key] ?? '')}
-                        className={cls}
-                        onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
-                      />
+                      {col.kind === 'select' ? (
+                        <select
+                          disabled={disabled}
+                          value={String(row[col.key] ?? '')}
+                          className={cls}
+                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
+                        >
+                          <option value="">Seleccione…</option>
+                          {(col.options || []).map(option => <option key={option} value={option}>{option}</option>)}
+                        </select>
+                      ) : (
+                        <input
+                          disabled={disabled}
+                          type={col.kind === 'date' ? 'date' : col.kind === 'currency' || col.kind === 'number' ? 'number' : 'text'}
+                          step={col.kind === 'currency' ? '0.01' : 'any'}
+                          value={String(row[col.key] ?? '')}
+                          className={cls}
+                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
+                        />
+                      )}
                     </td>
                   ))}
                 </tr>
