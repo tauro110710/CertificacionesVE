@@ -1,5 +1,5 @@
 import React from 'react';
-import { CatalogEntry, CatalogField } from '../data/certificationCatalog';
+import { CatalogEntry, CatalogField, calculateCatalogSummary } from '../data/certificationCatalog';
 
 type Props={entry:CatalogEntry; data:Record<string,unknown>; disabled:boolean; onChange:(data:Record<string,unknown>)=>void; onPrepare:()=>void};
 const money=(n:number)=>new Intl.NumberFormat('es-VE',{minimumFractionDigits:2,maximumFractionDigits:2}).format(n);
@@ -17,6 +17,4 @@ function FieldControl({field,value,disabled,onChange}:{field:CatalogField;value:
 }
 export function CatalogCertificationForm({entry,data,disabled,onChange,onPrepare}:Props){
  const set=(key:string,value:unknown)=>onChange({...data,[key]:value});
- const totals=Object.entries(data).filter(([k,v])=>Array.isArray(v)).map(([k,v])=>{const rows=v as Record<string,unknown>[];return {label:entry.fields.find(f=>f.key===k)?.label||k,rows,amount:rows.reduce((sum,row)=>sum+Object.values(row).reduce((s,x)=>s+(typeof x==='number'?x:Number(String(x).replace(',','.'))||0),0)}}).filter(x=>x.rows.length);
- return <section className="mt-5 rounded-lg border border-[var(--border-hairline)] p-4 space-y-4"><header><h3 className="text-sm font-semibold">{entry.code} · {entry.name}</h3><p className="text-xs text-[var(--text-muted)] mt-1">{entry.purpose}</p><p className="text-[11px] mt-1">Norma de referencia: {entry.norm}. Confirme aplicabilidad y versión vigente antes de emitir.</p></header><div className="grid grid-cols-1 md:grid-cols-2 gap-4">{entry.fields.map(f=><div key={f.key} className={f.kind==='table'||f.kind==='textarea'?'md:col-span-2':''}><label className="block text-xs font-medium mb-1">{f.label}{f.required?' *':''}</label><FieldControl field={f} value={data[f.key]} disabled={disabled} onChange={v=>set(f.key,v)}/></div>)}</div>{totals.length>0&&<div className="rounded-md bg-[var(--surface-subtle)] p-3 text-xs"><strong>Resumen de apoyo de tablas</strong>{totals.map(t=><p key={t.label}>{t.label}: {t.rows.length} fila(s); suma de valores numéricos: {money(t.amount)} <span className="text-[var(--text-muted)]">(revise que solo se sumen columnas monetarias)</span></p>)}</div>}<div className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded p-3"><strong>Alcance y cautela profesional:</strong> {entry.scopeWarning}<p className="mt-1">Soportes recomendados: {entry.evidence.join(' · ')}</p></div>{!disabled&&<button type="button" onClick={onPrepare} className="ui-btn-primary px-4 py-2 text-xs">Preparar borrador de redacción con estos datos</button>}</section>;
-}
+ const summary=calculateCatalogSummary(entry,data);
