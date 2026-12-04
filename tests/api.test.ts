@@ -521,6 +521,20 @@ test('emite una ficha PN del catálogo sin exigir ingresos clásicos ni tasa BCV
     },
   });
   assert.equal(draft.status, 201);
+  const invalidDraft = await api(`/api/certifications/${draft.json.certification.id}`, {
+    method: 'PUT', token,
+    body: { catalogData: { ...draft.json.certification.catalogData, sources: [{ source: '', amount: '' }] } },
+  });
+  assert.equal(invalidDraft.status, 200);
+  const invalidIssue = await api(`/api/certifications/${draft.json.certification.id}/issue`, { method: 'POST', token, body: {} });
+  assert.equal(invalidIssue.status, 400);
+  assert.match(String(invalidIssue.json.error), /datos de cada fila/i);
+  const correctedDraft = await api(`/api/certifications/${draft.json.certification.id}`, {
+    method: 'PUT', token,
+    body: { catalogData: { ...draft.json.certification.catalogData, sources: [{ source: 'Ahorros bancarios', amount: '120', document: 'Extracto' }] } },
+  });
+  assert.equal(correctedDraft.status, 200);
+
   const issued = await api(`/api/certifications/${draft.json.certification.id}/issue`, {
     method: 'POST',
     token,
