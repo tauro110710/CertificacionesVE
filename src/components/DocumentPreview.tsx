@@ -188,7 +188,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
         )}
 
         {/* Anexo I: Tabla de períodos */}
-        {certification.incomeItems.length > 0 && (
+        {!certification.catalogCode && certification.incomeItems.length > 0 && (
           <div className="mb-6">
             <h3 className="text-[11px] font-bold tracking-wider text-[#6b1028] uppercase mb-2">
               Anexo I · Relación Detallada de Ingresos por Período
