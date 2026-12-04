@@ -74,3 +74,17 @@ CertificacionesVE envía eventos mínimos de ciclo de vida directamente al endpo
 
 La URL puede sobrescribirse en la build mediante `CERTIFICACIONESVE_TELEMETRY_URL`; no se requiere token secreto en el cliente.
 
+
+
+## Catálogo ampliado de certificaciones PN / PJ
+
+En **Certificaciones → Nueva Certificación → Datos**, el selector **Catálogo ampliado de encargos (PN / PJ)** permite elegir las fichas estructuradas:
+
+- Personas naturales: PN-ING-MENS (ingresos mensuales), PN-ING-ANUAL (ingresos anuales), PN-BAL-PERS (balance personal), PN-ORIG-FOND (origen de fondos) y PN-SOLV-ECON (situación económica / solvencia).
+- Personas jurídicas: PJ-INV-CONST (inventario de bienes para constitución/aumento), PJ-COMP-EEFF (compilación EEFF), PJ-PROC-CONV (procedimientos convenidos), PJ-COMISARIO (informe del comisario), PJ-MOV-INV (saldos/movimientos de inventario) y PJ-RET-TRIB (verificación tributaria puntual).
+
+La ficha presenta los campos propios, tablas con filas agregables, soportes sugeridos y advertencias de alcance. Sus datos se guardan en el objeto de certificación junto al expediente existente en SQLite. **Preparar borrador de redacción** genera texto preliminar a partir de los datos ingresados y abre la pestaña Redacción para que el contador lo revise, complete y adapte. Después se usa el circuito habitual: guardar borrador, revisión, documentos, emisión de folio, PDF, verificación, historial, auditoría y honorarios.
+
+Los campos estructurados se conservan al guardar, editar, duplicar datos manualmente o reabrir el expediente, sin crear un subsistema contable separado. Las tablas incluyen suma auxiliar general de valores numéricos; no es un total contable inteligente por columna: el contador debe confirmar qué campos son monetarios y validar el cálculo antes de incorporarlo al documento.
+
+**Responsabilidad profesional:** las referencias normativas en las fichas son orientativas y deben verificarse con la normativa vigente y el alcance real del encargo. Compilación, procedimientos convenidos y verificaciones puntuales no equivalen a auditoría ni aseguran exactitud general. El software no valida automáticamente la autenticidad de soportes, titularidad de bienes, origen lícito de fondos, solvencia futura ni cumplimiento tributario integral. No emitir sin evidencia suficiente, revisión profesional y cláusulas adecuadas.
