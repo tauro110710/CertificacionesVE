@@ -76,7 +76,7 @@ export function CatalogCertificationForm({ entry, data, disabled, onChange, onPr
   const set = (key: string, value: unknown) => onChange({ ...data, [key]: value });
   const summary = calculateCatalogSummary(entry, data);
   const currency = String(data.currencyCode || 'USD');
-  const rate = parseMoneyInput(data.exchangeRate);
+  const rate = parseMoneyInput(data.exchangeRate, 4);
   const rateDate = String(data.exchangeRateDate || '');
   const fxValid = rate > 0 && Boolean(rateDate);
 
@@ -97,7 +97,7 @@ export function CatalogCertificationForm({ entry, data, disabled, onChange, onPr
             </select>
           </label>
           <label className="text-xs">Tasa Bs. por USD
-            <MoneyInput disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" value={String(data.exchangeRate ?? '')} onChange={amount => set('exchangeRate', amount)} />
+            <MoneyInput disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" value={String(data.exchangeRate ?? '')} decimals={4} onChange={amount => set('exchangeRate', amount)} />
           </label>
           <label className="text-xs">Fecha de tasa
             <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="date" value={rateDate} onChange={e => set('exchangeRateDate', e.target.value)} />
@@ -123,7 +123,7 @@ export function CatalogCertificationForm({ entry, data, disabled, onChange, onPr
           <strong>Resultados de apoyo calculados</strong>
           {summary.map(item => (
             <p key={item.label}>{item.label}: <strong>{money(item.value)}</strong> {item.unit}
-              {item.unit !== 'unidades' && fxValid && <> · {currency === 'USD' ? 'Bs. ' + money(item.value * rate) : 'USD ' + money(item.value / rate)} (tasa {money(rate)} al {rateDate})</>}
+              {item.unit !== 'unidades' && fxValid && <> · {currency === 'USD' ? 'Bs. ' + money(item.value * rate) : 'USD ' + money(item.value / rate)} (tasa {formatMoneyInput(rate, 4)} al {rateDate})</>}
             </p>
           ))}
           <p className="text-[var(--text-muted)] mt-1">Verifique moneda, soportes, alcance y criterio antes de transcribir resultados al documento.</p>
