@@ -1,6 +1,7 @@
 import React from 'react';
 import { CatalogEntry, CatalogField, calculateCatalogSummary } from '../data/certificationCatalog';
 import { parseMoneyInput, formatMoneyInput } from '../utils/calculations';
+import MoneyInput from './MoneyInput';
 
 type Props = {
   entry: CatalogEntry;
@@ -45,15 +46,11 @@ function FieldControl({
                           {(col.options || []).map(option => <option key={option} value={option}>{option}</option>)}
                         </select>
                       ) : (
-                        <input
-                          disabled={disabled}
-                          type={col.kind === 'date' ? 'date' : 'text'}
-                          inputMode={col.kind === 'currency' || col.kind === 'number' ? 'decimal' : undefined'}
-                          value={String(row[col.key] ?? '')}
-                          className={cls}
-                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: col.kind === 'currency' || col.kind === 'number' ? parseMoneyInput(e.target.value) : e.target.value } : item))}
-                        />
-                      )}
+                        {col.kind === 'currency' || col.kind === 'number' ? (
+                          <MoneyInput disabled={disabled} value={String(row[col.key] ?? '')} onChange={amount => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: amount } : item))} className={cls} />
+                        ) : (
+                          <input disabled={disabled} type={col.kind === 'date' ? 'date' : 'text'} value={String(row[col.key] ?? '')} className={cls} onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))} />
+                        )}                      )}
                     </td>
                   ))}
                 </tr>
@@ -70,14 +67,14 @@ function FieldControl({
   }
   if (field.kind === 'textarea') return <textarea disabled={disabled} className={cls} rows={3} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   if (field.kind === 'boolean') return <input disabled={disabled} type="checkbox" checked={Boolean(value)} onChange={e => onChange(e.target.checked)} />;
-  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'number' || field.kind === 'currency' ? 'decimal' : undefined} value={String(value ?? '')} onChange={e => onChange(field.kind === 'number' || field.kind === 'currency' ? parseMoneyInput(e.target.value) : e.target.value)} />;
+  if (field.kind === 'number' || field.kind === 'currency') return <MoneyInput disabled={disabled} className={cls} value={String(value ?? '')} onChange={amount => onChange(amount)} />;\n  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
 }
 
 export function CatalogCertificationForm({ entry, data, disabled, onChange, onPrepare }: Props) {
   const set = (key: string, value: unknown) => onChange({ ...data, [key]: value });
   const summary = calculateCatalogSummary(entry, data);
   const currency = String(data.currencyCode || 'USD');
-  const rate = Number(data.exchangeRate) || 0;
+  const rate = parseMoneyInput(data.exchangeRate);
   const rateDate = String(data.exchangeRateDate || '');
   const fxValid = rate > 0 && Boolean(rateDate);
 
