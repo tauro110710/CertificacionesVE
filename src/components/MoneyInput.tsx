@@ -5,14 +5,14 @@ type Props = {
   value: number | string;
   onChange: (value: number) => void;
   className?: string;
-  disabled?: boolean;
+  disabled?: boolean;\n  required?: boolean;
   placeholder?: string;
   inputMode?: 'decimal' | 'numeric';
   decimals?: number;
 };
 
 /** Editable free-text amount; keeps the user's keystrokes intact, then normalizes on blur. */
-export default function MoneyInput({ value, onChange, className, disabled, placeholder, inputMode = 'decimal', decimals = 2 }: Props) {
+export default function MoneyInput({ value, onChange, className, disabled, required, placeholder, inputMode = 'decimal', decimals = 2 }: Props) {
   const [draft, setDraft] = useState(String(value ?? ''));
   const [focused, setFocused] = useState(false);
 
