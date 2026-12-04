@@ -217,8 +217,8 @@ export function compileTemplateText(
 }
 
 /** Parses Venezuelan/US money text without losing decimal intent. Accepts 12.345,50, 12345.50, 12,345.50 and 12.345. */
-export function parseMoneyInput(value: unknown): number {
-  if (typeof value === 'number') return Number.isFinite(value) ? round2(value) : 0;
+export function parseMoneyInput(value: unknown, decimals = 2): number {
+  if (typeof value === 'number') return Number.isFinite(value) ? roundTo(value, decimals) : 0;
   let text = String(value ?? '').trim().replace(/[^0-9,.-]/g, '');
   if (!text || text === '-' || text === '.' || text === ',') return 0;
   const dot = text.lastIndexOf('.');
@@ -238,7 +238,7 @@ export function parseMoneyInput(value: unknown): number {
     }
   }
   const parsed = Number(text);
-  return Number.isFinite(parsed) ? round2(parsed) : 0;
+  return Number.isFinite(parsed) ? roundTo(parsed, decimals) : 0;
 }
 
 /** Formats money as es-VE, retaining a plain editable string in inputs. */
