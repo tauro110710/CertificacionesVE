@@ -7,7 +7,7 @@ import {
   ExchangeRate,
   CERTIFICATION_TYPE_LABELS,
 } from '../types';
-import { findRateForDate, parseMoneyInput, formatMoneyInput } from '../utils/calculations';
+import { findRateForDate, parseMoneyInput, formatMoneyInput } from '../utils/calculations';\nimport MoneyInput from './MoneyInput';
 import { formatRate, formatUSD, formatVES } from '../utils/numberToWords';
 
 interface RatesViewProps {
@@ -43,7 +43,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usdToVes || parseMoneyInput(usdToVes) <= 0) {
+    if (!usdToVes || parseMoneyInput(usdToVes, 4) <= 0) {
       setError('Indique una tasa mayor a cero.');
       return;
     }
@@ -97,13 +97,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 Monto Origen
               </label>
-              <input
-                type="text"
-                inputMode="decimal"
-                value={calcAmount}
-                onChange={(e) => setCalcAmount(e.target.value)}
-                className="ui-input w-full px-3 py-2 text-xs font-mono-num"
-              />
+              <MoneyInput value={calcAmount} onChange={(amount) => setCalcAmount(String(amount))} className="ui-input w-full px-3 py-2 text-xs font-mono-num" />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Moneda</label>
@@ -168,15 +162,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">
                 Tasa (Bs. por 1 USD) *
               </label>
-              <input
-                required
-                type="text"
-                inputMode="decimal"
-                value={usdToVes}
-                onChange={(e) => setUsdToVes(e.target.value)}
-                placeholder="Ej. 56.8420"
-                className="ui-input w-full px-3 py-2 text-xs font-mono-num"
-              />
+              <MoneyInput required value={usdToVes} decimals={4} onChange={(amount) => setUsdToVes(String(amount))} placeholder="Ej. 56,8420" className="ui-input w-full px-3 py-2 text-xs font-mono-num" />
             </div>
             <div>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Fuente</label>
