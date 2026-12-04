@@ -22,6 +22,8 @@ if (fs.existsSync('telemetry-service')) failures.push('No debe quedar un recepto
 
 if (/(?:^|[^?])\.unref\s*\(/m.test(electron)) failures.push('Toda llamada unref debe tolerar handles nulos mediante safeUnref.');
 if (!electron.includes('function safeUnref(handle)')) failures.push('El proceso principal debe usar safeUnref para handles opcionales.');
+if (!electron.includes('function sha256File(filePath)') || !electron.includes('actualDigest !== expectedDigest')) failures.push('El actualizador debe verificar SHA-256 del instalador antes de ofrecer ejecutarlo.');
+if (!electron.includes("asset.digest || ''")) failures.push('El actualizador debe exigir el digest SHA-256 publicado en GitHub Releases.');
 
 if (failures.length) {
   console.error('FALLO: Guardas de arquitectura escritorio/local:');
