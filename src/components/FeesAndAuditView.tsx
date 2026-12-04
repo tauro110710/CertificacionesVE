@@ -17,7 +17,7 @@ import {
   PaymentMethod,
   CERTIFICATION_TYPE_LABELS,
 } from '../types';
-import { findRateForDate, round2, parseMoneyInput, formatMoneyInput } from '../utils/calculations';
+import { findRateForDate, round2, parseMoneyInput, formatMoneyInput } from '../utils/calculations';\nimport MoneyInput from './MoneyInput';
 import { formatDateSpanish, formatUSD, formatVES } from '../utils/numberToWords';
 import { generateCertificationPdf } from '../utils/pdfGenerator';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
@@ -186,12 +186,10 @@ export const FeesView: React.FC<FeesViewProps> = ({
           <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
             <div>
               <label className="block text-xs font-medium text-[var(--text-muted)] mb-1">Monto USD</label>
-              <input
+              <MoneyInput
                 required
-                type="text"
-                inputMode="decimal"
                 value={amountUsd}
-                onChange={(e) => setAmountUsd(e.target.value)}
+                onChange={(amount) => setAmountUsd(String(amount))}
                 className="ui-input w-full px-3 py-2 text-xs font-mono-num"
               />
             </div>
