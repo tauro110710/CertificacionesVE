@@ -27,6 +27,7 @@ export default function MoneyInput({ value, onChange, className, disabled, requi
       inputMode={inputMode}
       value={draft}
       disabled={disabled}
+      required={required}
       placeholder={placeholder}
       className={className}
       onFocus={() => setFocused(true)}
