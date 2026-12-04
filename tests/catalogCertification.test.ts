@@ -55,3 +55,10 @@ test('normaliza importes con formato venezolano y estadounidense sin incrementad
  assert.equal(formatMoneyInput('12345.50'),'12.345,50');
  assert.equal(formatMoneyInput('12.345,50'),'12.345,50');
 });
+
+test('el cálculo del catálogo acepta importes pegados en formato USD y venezolano',()=>{
+ const entry=CERTIFICATION_CATALOG.find(x=>x.code==='PN-ORIG-FOND')!;
+ const out=calculateCatalogSummary(entry,{amount:'12345.50',sources:[{source:'Ahorro',amount:'12.345,50'}]});
+ assert.equal(out.find(x=>x.label==='Fuentes identificadas')?.value,12345.5);
+ assert.equal(out.find(x=>x.label==='Diferencia fuentes − operación')?.value,0);
+});
