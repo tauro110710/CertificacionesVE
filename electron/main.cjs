@@ -191,7 +191,8 @@ async function checkForDesktopUpdate() {
 
 function startAutomaticUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
-  setTimeout(() => checkForDesktopUpdate(), 12000).unref?.();
+  const initialUpdateTimer = setTimeout(() => checkForDesktopUpdate(), 12000);
+  initialUpdateTimer?.unref?.();
   // Revisa releases mientras la app permanece abierta; detectar una publicación no requiere reiniciar.\n  updateCheckTimer = setInterval(checkForDesktopUpdate, 3 * 60 * 1000);
   updateCheckTimer.unref?.();
 }
