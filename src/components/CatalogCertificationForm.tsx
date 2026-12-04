@@ -47,8 +47,8 @@ function FieldControl({
                       ) : (
                         <input
                           disabled={disabled}
-                          type={col.kind === 'date' ? 'date' : col.kind === 'currency' || col.kind === 'number' ? 'number' : 'text'}
-                          step={col.kind === 'currency' ? '0.01' : 'any'}
+                          type={col.kind === 'date' ? 'date' : 'text'}
+                          inputMode={col.kind === 'currency' || col.kind === 'number' ? 'decimal' : undefined'}
                           value={String(row[col.key] ?? '')}
                           className={cls}
                           onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
@@ -70,7 +70,7 @@ function FieldControl({
   }
   if (field.kind === 'textarea') return <textarea disabled={disabled} className={cls} rows={3} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   if (field.kind === 'boolean') return <input disabled={disabled} type="checkbox" checked={Boolean(value)} onChange={e => onChange(e.target.checked)} />;
-  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : field.kind === 'number' || field.kind === 'currency' ? 'number' : 'text'} step={field.kind === 'currency' ? '0.01' : 'any'} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
+  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'number' || field.kind === 'currency' ? 'decimal' : undefined} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
 }
 
 export function CatalogCertificationForm({ entry, data, disabled, onChange, onPrepare }: Props) {
@@ -98,7 +98,7 @@ export function CatalogCertificationForm({ entry, data, disabled, onChange, onPr
             </select>
           </label>
           <label className="text-xs">Tasa Bs. por USD
-            <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="number" min="0" step="0.0001" value={String(data.exchangeRate ?? '')} onChange={e => set('exchangeRate', e.target.value)} />
+            <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="text" inputMode="decimal" value={String(data.exchangeRate ?? '')} onChange={e => set('exchangeRate', e.target.value)} />
           </label>
           <label className="text-xs">Fecha de tasa
             <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="date" value={rateDate} onChange={e => set('exchangeRateDate', e.target.value)} />
