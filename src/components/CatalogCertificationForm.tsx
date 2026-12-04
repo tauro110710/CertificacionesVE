@@ -17,4 +17,4 @@ function FieldControl({field,value,disabled,onChange}:{field:CatalogField;value:
 }
 export function CatalogCertificationForm({entry,data,disabled,onChange,onPrepare}:Props){
  const set=(key:string,value:unknown)=>onChange({...data,[key]:value});
- const summary=calculateCatalogSummary(entry,data);
+ const summary=calculateCatalogSummary(entry,data); const currency=String(data.currencyCode||'USD'); const rate=Number(data.exchangeRate)||0; const rateDate=String(data.exchangeRateDate||''); const rateSource=String(data.exchangeRateSource||'Referencial'); const fxValid=rate>0&&!!rateDate;
