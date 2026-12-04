@@ -123,7 +123,7 @@ export const DocumentPreview: React.FC<DocumentPreviewProps> = ({
             {certification.title}
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            {CERTIFICATION_TYPE_LABELS[certification.type]} · Normativa: {certification.normativeRef}
+            {certification.catalogCode ? CERTIFICATION_CATALOG_BY_CODE[certification.catalogCode]?.name || 'Certificación especializada' : CERTIFICATION_TYPE_LABELS[certification.type]} · Normativa: {certification.normativeRef}
           </p>
         </div>
 
