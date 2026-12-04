@@ -1035,7 +1035,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                               <MoneyInput disabled={isLocked} value={item.deductionAmount} onChange={(value) => handleUpdateIncomeRow(item.id, { deductionAmount: value })} className="ui-input w-20 px-2 py-1 text-xs font-mono-num text-right" />
                             </td>
                             <td className="py-2 px-2">
-                              <MoneyInput disabled={isLocked || cert.conversionRule !== 'manual'} value={item.appliedRate} onChange={(value) => handleUpdateIncomeRow(item.id, { appliedRate: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60" />
+                              <MoneyInput disabled={isLocked || cert.conversionRule !== 'manual'} value={item.appliedRate} decimals={4} onChange={(value) => handleUpdateIncomeRow(item.id, { appliedRate: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60" />
                             </td>
                             <td className="py-2 px-2.5 text-right font-mono-num font-medium text-[var(--text-main)] whitespace-nowrap">
                               {formatUSD(item.usdEquivalent - item.deductionUsd)}
