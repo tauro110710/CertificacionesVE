@@ -411,6 +411,35 @@ export default function App() {
     setEditingCert({ cert: draftStub, isNew: true });
   };
 
+  const duplicateCertification = (source: Certification) => {
+    if (!db) return;
+    const today = new Date().toISOString().slice(0, 10);
+    const nextDraftNumber = db.certifications.reduce((max, item) => {
+      const match = /^BORR-(\\d+)$/.exec(item.draftCode || '');
+      return match ? Math.max(max, Number(match[1])) : max;
+    }, 0) + 1;
+    const clone: Certification = {
+      ...source,
+      id: `temp-${Date.now()}`,
+      certificateNumber: null,
+      draftCode: `BORR-${String(nextDraftNumber).padStart(4, '0')}`,
+      verificationCode: `AT-${today.slice(0, 4)}-PEND`,
+      status: 'borrador',
+      issuanceDate: today,
+      supportingDocuments: source.supportingDocuments.map(doc => ({ ...doc })),
+      incomeItems: source.incomeItems.map(item => ({ ...item })),
+      catalogData: source.catalogData ? structuredClone(source.catalogData) : undefined,
+      fee: { ...source.fee, paymentStatus: 'pendiente', payments: [] },
+      reprintCount: 0,
+      issuedAt: null,
+      annulledAt: null,
+      annulledReason: undefined,
+      createdAt: today,
+      updatedAt: today,
+    };
+    setEditingCert({ cert: clone, isNew: true });
+  };
+
   const handleSaveCert = async (cert: Certification, isNew: boolean): Promise<Certification> => {
     const url = isNew ? '/api/certifications' : `/api/certifications/${cert.id}`;
     const method = isNew ? 'POST' : 'PUT';
@@ -1515,6 +1544,14 @@ export default function App() {
                                   className="text-xs font-medium text-[#6b1028] hover:underline cursor-pointer"
                                 >
                                   Abrir
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => duplicateCertification(cert)}
+                                  className="text-xs font-medium text-slate-600 hover:underline cursor-pointer"
+                                  title="Crear un nuevo borrador con los datos de esta certificación"
+                                >
+                                  Duplicar
                                 </button>
                                 {client && (
                                   <button
