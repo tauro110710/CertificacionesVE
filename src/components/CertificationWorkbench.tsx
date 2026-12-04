@@ -52,7 +52,7 @@ import {
 import { generateCertificationPdf } from '../utils/pdfGenerator';
 import { DocumentPreview } from './DocumentPreview';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
-import { CERTIFICATION_CATALOG } from '../data/certificationCatalog';
+import { CERTIFICATION_CATALOG, validateCatalogData } from '../data/certificationCatalog';
 import { CatalogCertificationForm } from './CatalogCertificationForm';
 
 interface WorkbenchProps {
@@ -363,6 +363,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
   };
 
   const handleIssue = async () => {
+    if (cert.catalogCode) { const entry=CERTIFICATION_CATALOG.find(x=>x.code===cert.catalogCode); const errors=entry?validateCatalogData(entry,cert.catalogData||{}):['No se reconoce el código de ficha.']; if(errors.length){setFeedback({type:'err',text:errors.join(' · ')});setActiveTab('datos');return;} if(!cert.draftBodyText.trim()){setFeedback({type:'err',text:'Prepare la redacción desde la ficha y revísela antes de emitir.'});setActiveTab('datos');return;} }
     if (cert.totalNetUsd <= 0 && cert.totalNetVes <= 0) {
       setFeedback({
         type: 'err',
