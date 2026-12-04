@@ -9,6 +9,7 @@
 - Preparación de texto preliminar desde la ficha, con resultados y alcance/limitaciones, para revisión del contador.
 - Integración con expediente SQLite, cliente, borrador/revisión, folio, documentos de soporte, PDF, DOCX, verificación, auditoría e historial de honorarios.
 - Exportación DOCX editable y PDF formal desde el editor.
+- Acción Duplicar en el listado: crea nuevo borrador con datos/ficha/tabla del expediente anterior, reinicia folio y pagos y conserva el historial separado.
 - Instrucciones del editor y README actualizados.
 - Tests para catálogo, validación de datos y cálculos principales.
 
