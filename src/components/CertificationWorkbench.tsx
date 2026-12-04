@@ -50,6 +50,7 @@ import {
   montoEnLetrasVES,
 } from '../utils/numberToWords';
 import { generateCertificationPdf } from '../utils/pdfGenerator';
+import { generateCertificationDocx } from '../utils/docxGenerator';
 import { DocumentPreview } from './DocumentPreview';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
 import { CERTIFICATION_CATALOG, validateCatalogData, calculateCatalogSummary } from '../data/certificationCatalog';
@@ -578,6 +579,14 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
           >
             <Download className="w-3.5 h-3.5" />
             <span>Descargar PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => { if (currentClient) generateCertificationDocx(cert, currentClient, settings); }}
+            className="ui-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Descargar DOCX</span>
           </button>
 
           {!isLocked && (
