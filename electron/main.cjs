@@ -131,6 +131,16 @@ async function downloadUpdateAsset(assetUrl, destination) {
   fs.renameSync(destination + '.part', destination);
 }
 
+async function sha256File(filePath) {
+  return new Promise((resolve, reject) => {
+    const hash = require('crypto').createHash('sha256');
+    const stream = fs.createReadStream(filePath);
+    stream.on('error', reject);
+    stream.on('data', chunk => hash.update(chunk));
+    stream.on('end', () => resolve(hash.digest('hex')));
+  });
+}
+
 async function checkForDesktopUpdate() {
   if (!app.isPackaged || process.platform !== 'win32' || updateCheckRunning) return;
   updateCheckRunning = true;
@@ -151,6 +161,8 @@ async function checkForDesktopUpdate() {
       item.name === expectedName && /^https:\/\/github\.com\/tauro110710\/CertificacionesVE\/releases\/download\//.test(item.browser_download_url || '')
     );
     if (!asset) throw new Error('El release ' + latest + ' no contiene el instalador esperado.');
+    const expectedDigest = String(asset.digest || '').match(/^sha256:([a-f0-9]{64})$/i)?.[1]?.toLowerCase();
+    if (!expectedDigest) throw new Error('El release no publica una huella SHA-256 válida para el instalador.');
 
     const updateDir = path.join(app.getPath('temp'), 'CertificacionesVE-Updates');
     fs.mkdirSync(updateDir, { recursive: true });
@@ -158,10 +170,15 @@ async function checkForDesktopUpdate() {
     if (!fs.existsSync(installerPath) || fs.statSync(installerPath).size !== Number(asset.size)) {
       if (fs.existsSync(installerPath)) fs.rmSync(installerPath, { force: true });
       await downloadUpdateAsset(asset.browser_download_url, installerPath);
-      if (fs.statSync(installerPath).size !== Number(asset.size)) {
-        fs.rmSync(installerPath, { force: true });
-        throw new Error('El tamaño del instalador descargado no coincide con el release.');
-      }
+    }
+    if (fs.statSync(installerPath).size !== Number(asset.size)) {
+      fs.rmSync(installerPath, { force: true });
+      throw new Error('El tamaño del instalador descargado no coincide con el release.');
+    }
+    const actualDigest = await sha256File(installerPath);
+    if (actualDigest !== expectedDigest) {
+      fs.rmSync(installerPath, { force: true });
+      throw new Error('La huella SHA-256 del instalador no coincide con la publicada por GitHub; actualización descartada.');
     }
 
     if (updatePromptOpen) return;
