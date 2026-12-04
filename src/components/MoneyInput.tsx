@@ -12,12 +12,12 @@ type Props = {
 };
 
 /** Editable free-text amount; keeps the user's keystrokes intact, then normalizes on blur. */
-export default function MoneyInput({ value, onChange, className, disabled, placeholder, inputMode = 'decimal' }: Props) {
+export default function MoneyInput({ value, onChange, className, disabled, placeholder, inputMode = 'decimal', decimals = 2 }: Props) {
   const [draft, setDraft] = useState(String(value ?? ''));
   const [focused, setFocused] = useState(false);
 
   useEffect(() => {
-    if (!focused) setDraft(value === '' ? '' : formatMoneyInput(value));
+    if (!focused) setDraft(value === '' ? '' : formatMoneyInput(value, decimals));
   }, [value, focused]);
 
   return (
@@ -31,13 +31,13 @@ export default function MoneyInput({ value, onChange, className, disabled, place
       onFocus={() => setFocused(true)}
       onChange={(e) => {
         setDraft(e.target.value);
-        onChange(parseMoneyInput(e.target.value));
+        onChange(parseMoneyInput(e.target.value, decimals));
       }}
       onBlur={() => {
         setFocused(false);
-        const amount = parseMoneyInput(draft);
+        const amount = parseMoneyInput(draft, decimals);
         onChange(amount);
-        setDraft(draft.trim() === '' ? '' : formatMoneyInput(amount));
+        setDraft(draft.trim() === '' ? '' : formatMoneyInput(amount, decimals));
       }}
     />
   );
