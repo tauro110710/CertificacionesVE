@@ -50,7 +50,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
     setSaving(true);
     setError(null);
     try {
-      await onSaveRate({ date, usdToVes: parseMoneyInput(usdToVes), source, notes });
+      await onSaveRate({ date, usdToVes: parseMoneyInput(usdToVes, 4), source, notes });
       setUsdToVes('');
       setNotes('');
     } catch (err: unknown) {
