@@ -217,7 +217,9 @@ export async function generateCertificationPdf(
 
   y += 2;
 
-  // Las fichas PN/PJ usan resultados propios en el cuerpo; no mostrar el resumen de ingresos clásico.\n  if (!cert.catalogCode) {\n// --- RESUMEN FINANCIERO CERTIFICADO ---
+  // Las fichas PN/PJ usan resultados propios en el cuerpo; no mostrar el resumen de ingresos clásico.\n  if (!cert.catalogCode) {
+  // Fichas especializadas ya presentan sus cálculos dentro del cuerpo redactado.
+  // --- RESUMEN FINANCIERO CERTIFICADO ---
   const metaText = `Período: ${formatDateSpanish(cert.periodStart)} al ${formatDateSpanish(
     cert.periodEnd
   )} (${cert.monthsCount} meses) · Regla: ${CONVERSION_RULE_LABELS[cert.conversionRule]}`;
@@ -267,7 +269,8 @@ export async function generateCertificationPdf(
     maxWidth: colW - 3,
   });
 
-  y += summaryBoxH + 7;\n  }
+  y += summaryBoxH + 7;
+  }
 
   // --- ANEXO I: TABLA DE PERÍODOS ---
   const drawTableHeader = () => {
