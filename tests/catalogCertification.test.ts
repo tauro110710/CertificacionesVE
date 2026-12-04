@@ -55,3 +55,13 @@ test('normaliza importes con formato venezolano y estadounidense sin incrementad
  assert.equal(formatMoneyInput('12345.50'),'12.345,50');
  assert.equal(formatMoneyInput('12.345,50'),'12.345,50');
 });
+
+test('money parser accepts keyboard dot as decimal comma and formatted US/VE amounts',()=>{
+ assert.equal(parseMoneyInput('12345.50'),12345.5);
+ assert.equal(parseMoneyInput('12.345,50'),12345.5);
+ assert.equal(parseMoneyInput('12,345.50'),12345.5);
+ assert.equal(parseMoneyInput('12345,50'),12345.5);
+ assert.equal(parseMoneyInput('12.345'),12345);
+ assert.equal(formatMoneyInput('12345.50'),'12.345,50');
+ assert.equal(formatMoneyInput('12.345,50'),'12.345,50');
+});
