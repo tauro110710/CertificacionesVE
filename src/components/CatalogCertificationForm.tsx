@@ -40,17 +40,18 @@ function FieldControl({
                           disabled={disabled}
                           value={String(row[col.key] ?? '')}
                           className={cls}
-                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: col.kind === 'currency' || col.kind === 'number' ? parseMoneyInput(e.target.value) : e.target.value } : item))}
+                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
                         >
                           <option value="">Seleccione…</option>
                           {(col.options || []).map(option => <option key={option} value={option}>{option}</option>)}
                         </select>
                       ) : (
-                        {col.kind === 'currency' || col.kind === 'number' ? (
+                        col.kind === 'currency' || col.kind === 'number' ? (
                           <MoneyInput disabled={disabled} value={String(row[col.key] ?? '')} onChange={amount => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: amount } : item))} className={cls} />
                         ) : (
                           <input disabled={disabled} type={col.kind === 'date' ? 'date' : 'text'} value={String(row[col.key] ?? '')} className={cls} onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))} />
-                        )}                      )}
+                        )
+                      )}
                     </td>
                   ))}
                 </tr>
