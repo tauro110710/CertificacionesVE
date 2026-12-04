@@ -7,7 +7,7 @@ import { parseMoneyInput } from '../utils/calculations';
  */
 export type Party = 'natural' | 'juridica';
 export type FieldKind = 'text'|'textarea'|'date'|'month'|'number'|'currency'|'select'|'boolean'|'table';
-export interface CatalogField { key:string; label:string; kind:FieldKind; required?:boolean; options?:string[]; columns?:{key:string;label:string;kind:FieldKind;options?:string[]}[]; }
+export interface CatalogField { key:string; label:string; kind:FieldKind; required?:boolean; options?:string[]; columns?:{key:string;label:string;kind:FieldKind;options?:string[];required?:boolean}[]; }
 export interface CatalogEntry { code:string; party:Party; name:string; norm:string; purpose:string; evidence:string[]; fields:CatalogField[]; calculations:string[]; scopeWarning:string; }
 const common:CatalogField[]=[{key:'period',label:'Período / fecha de corte',kind:'text',required:true},{key:'recipient',label:'Destinatario y finalidad',kind:'text',required:true}];
 const table=(key:string,label:string,columns:{key:string;label:string;kind:FieldKind}[],required=false):CatalogField=>({key,label,kind:'table',columns,required});
@@ -34,7 +34,15 @@ export function validateCatalogData(entry:CatalogEntry,data:Record<string,unknow
   if(v===undefined||v===null||v===''||(Array.isArray(v)&&v.length===0)){errors.push('Falta completar: '+f.label);continue;}
   if(f.kind==='table'&&Array.isArray(v)){
    const rows=v as Record<string,unknown>[];
-   if(rows.some(row=>!f.columns?.some(col=>String(row[col.key]??'').trim()!=='')))errors.push('Complete los datos de cada fila en: '+f.label);
+   if(rows.length===0){errors.push('Agregue al menos una fila en: '+f.label);continue;}
+   const requiredColumns=(f.columns||[]).filter(col=>col.required);
+   const incomplete=rows.some(row=>{
+    if(!(f.columns||[]).some(col=>String(row[col.key]??'').trim()!==''))return true;
+    return requiredColumns.some(col=>String(row[col.key]??'').trim()==='');
+   });
+   if(incomplete)errors.push(requiredColumns.length
+    ? 'Complete las columnas obligatorias ('+requiredColumns.map(col=>col.label).join(', ')+') en cada fila de: '+f.label
+    : 'Complete al menos un dato por fila en: '+f.label);
   }
  }
  return [...new Set(errors)];
