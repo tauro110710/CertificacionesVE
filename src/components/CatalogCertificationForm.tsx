@@ -1,5 +1,6 @@
 import React from 'react';
 import { CatalogEntry, CatalogField, calculateCatalogSummary } from '../data/certificationCatalog';
+import { parseMoneyInput, formatMoneyInput } from '../utils/calculations';
 
 type Props = {
   entry: CatalogEntry;
@@ -9,8 +10,7 @@ type Props = {
   onPrepare: () => void;
 };
 
-const money = (n: number) =>
-  new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n);
+const money = (n: number) => formatMoneyInput(n);
 
 function FieldControl({
   field, value, disabled, onChange,
@@ -37,7 +37,7 @@ function FieldControl({
                       {col.kind === 'select' ? (
                         <select
                           disabled={disabled}
-                          value={String(row[col.key] ?? '')}
+                          value={col.kind === 'currency' || col.kind === 'number' ? String(row[col.key] ?? '') : String(row[col.key] ?? '')}
                           className={cls}
                           onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
                         >
