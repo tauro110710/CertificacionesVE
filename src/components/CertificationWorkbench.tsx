@@ -199,6 +199,8 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
     setCert((prev) => ({
       ...prev,
       type: nextType,
+      catalogCode: undefined,
+      catalogData: undefined,
       title: tpl ? tpl.headerTitle : prev.title,
       normativeRef: tpl ? tpl.normativeRef : prev.normativeRef,
     }));
@@ -870,7 +872,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
 
                 <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
                   <label className="block text-xs font-semibold mb-1">Catálogo ampliado de encargos (PN / PJ)</label>
-                  <select disabled={isLocked} className="ui-input w-full px-3 py-2 text-xs" value={cert.catalogCode || ''} onChange={e=>{const entry=CERTIFICATION_CATALOG.find(x=>x.code===e.target.value);setCert(prev=>({...prev,catalogCode:entry?.code||undefined,catalogData:entry?{}:undefined,type:entry?.party==='juridica'?'ingresos_comerciales':'ingresos_personales',title:entry?.name||prev.title,normativeRef:entry?.norm||prev.normativeRef}));}}>
+                  <select disabled={isLocked} className="ui-input w-full px-3 py-2 text-xs" value={cert.catalogCode || ''} onChange={e=>{const entry=CERTIFICATION_CATALOG.find(x=>x.code===e.target.value);setCert(prev=>({...prev,catalogCode:entry?.code||undefined,catalogData:entry?{}:undefined,type:entry?.party==='juridica'?'ingresos_comerciales':'ingresos_personales',title:entry?.name||'CERTIFICACIÓN DE INGRESOS PERSONALES',normativeRef:entry?.norm||'NIEA 4410 / NIER-VEN'}));}}>
                     <option value="">Flujo clásico de certificación de ingresos</option>
                     <optgroup label="Personas Naturales">{CERTIFICATION_CATALOG.filter(x=>x.party==='natural').map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</optgroup>
                     <optgroup label="Personas Jurídicas">{CERTIFICATION_CATALOG.filter(x=>x.party==='juridica').map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</optgroup>
