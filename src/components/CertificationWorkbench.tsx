@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+<MoneyInput disabled={isLocked || cert.conversionRule !== 'manual'} value={item.appliedRate} onChange={(value) => handleUpdateIncomeRow(item.id, { appliedRate: value })} className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60" />import React, { useEffect, useMemo, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
