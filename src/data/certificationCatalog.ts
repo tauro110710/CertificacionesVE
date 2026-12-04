@@ -4,7 +4,7 @@
  * profesional contra las normas vigentes y el alcance real de cada encargo.
  */
 export type Party = 'natural' | 'juridica';
-export type FieldKind = 'text'|'textarea'|'date'|'month'|'number'|'currency'|'select'|'table';
+export type FieldKind = 'text'|'textarea'|'date'|'month'|'number'|'currency'|'select'|'boolean'|'table';
 export interface CatalogField { key:string; label:string; kind:FieldKind; required?:boolean; options?:string[]; columns?:{key:string;label:string;kind:FieldKind}[]; }
 export interface CatalogEntry { code:string; party:Party; name:string; norm:string; purpose:string; evidence:string[]; fields:CatalogField[]; calculations:string[]; scopeWarning:string; }
 const common:CatalogField[]=[{key:'period',label:'Período / fecha de corte',kind:'text',required:true},{key:'recipient',label:'Destinatario y finalidad',kind:'text',required:true}];
