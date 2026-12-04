@@ -1,3 +1,5 @@
+import { parseMoneyInput } from '../utils/calculations';
+
 /**
  * Catálogo estructurado de certificaciones para formularios dinámicos.
  * Las referencias normativas son orientativas y requieren validación del
@@ -38,7 +40,7 @@ export function validateCatalogData(entry:CatalogEntry,data:Record<string,unknow
  return [...new Set(errors)];
 }
 export function calculateCatalogSummary(entry:CatalogEntry,data:Record<string,unknown>):{label:string;value:number;unit:string}[]{
- const n=(v:unknown)=>Number(String(v??0).replace(',','.'))||0;
+ const n=(v:unknown)=>parseMoneyInput(v);
  const rows=(key:string)=>(Array.isArray(data[key])?data[key] as Record<string,unknown>[]:[]);
  const sum=(key:string,col:string)=>rows(key).reduce((s,r)=>s+n(r[col]),0);
  switch(entry.code){
