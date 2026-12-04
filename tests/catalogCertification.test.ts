@@ -54,6 +54,9 @@ test('normaliza importes con formato venezolano y estadounidense sin incrementad
  assert.equal(parseMoneyInput('12.345'),12345);
  assert.equal(formatMoneyInput('12345.50'),'12.345,50');
  assert.equal(formatMoneyInput('12.345,50'),'12.345,50');
+ assert.equal(parseMoneyInput('874.7321',4),874.7321);
+ assert.equal(parseMoneyInput('874,7321',4),874.7321);
+ assert.equal(formatMoneyInput('874.7321',4),'874,7321');
 });
 
 test('el cálculo del catálogo acepta importes pegados en formato USD y venezolano',()=>{
