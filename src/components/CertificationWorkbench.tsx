@@ -1521,7 +1521,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                           type="text"
                           inputMode="decimal"
                           value={payAmountUsd}
-                          onChange={(e) => setPayAmountUsd(e.target.value)
+                          onChange={(e) => setPayAmountUsd(e.target.value)}
                           placeholder="Monto USD"
                           className="ui-input px-2.5 py-1.5 text-xs font-mono-num"
                         />
