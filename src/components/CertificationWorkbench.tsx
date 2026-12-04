@@ -426,6 +426,11 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
 
   const handleDownloadPdf = async () => {
     if (!currentClient) return;
+    if (cert.catalogCode && !cert.draftBodyText.trim()) {
+      setFeedback({ type: 'err', text: 'Prepare la redacción desde la ficha antes de exportar el documento.' });
+      setActiveTab('datos');
+      return;
+    }
     await generateCertificationPdf(cert, currentClient, settings);
     if (!isNewRecord && cert.status === 'emitida') {
       await onLogReprint(cert.id);
@@ -435,6 +440,11 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
 
   const handleDownloadDocx = async () => {
     if (!currentClient) return;
+    if (cert.catalogCode && !cert.draftBodyText.trim()) {
+      setFeedback({ type: 'err', text: 'Prepare la redacción desde la ficha antes de exportar el documento.' });
+      setActiveTab('datos');
+      return;
+    }
     generateCertificationDocx(cert, currentClient, settings);
     if (!isNewRecord && cert.status === 'emitida') {
       await onLogReprint(cert.id);
