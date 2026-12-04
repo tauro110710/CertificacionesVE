@@ -17,7 +17,8 @@ import {
   PaymentMethod,
   CERTIFICATION_TYPE_LABELS,
 } from '../types';
-import { findRateForDate, round2, parseMoneyInput, formatMoneyInput } from '../utils/calculations';\nimport MoneyInput from './MoneyInput';
+import { findRateForDate, round2, parseMoneyInput, formatMoneyInput } from '../utils/calculations';
+import MoneyInput from './MoneyInput';
 import { formatDateSpanish, formatUSD, formatVES } from '../utils/numberToWords';
 import { generateCertificationPdf } from '../utils/pdfGenerator';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
