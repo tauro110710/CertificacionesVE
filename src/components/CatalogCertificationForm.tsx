@@ -37,9 +37,9 @@ function FieldControl({
                       {col.kind === 'select' ? (
                         <select
                           disabled={disabled}
-                          value={col.kind === 'currency' || col.kind === 'number' ? String(row[col.key] ?? '') : String(row[col.key] ?? '')}
+                          value={String(row[col.key] ?? '')}
                           className={cls}
-                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
+                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: col.kind === 'currency' || col.kind === 'number' ? parseMoneyInput(e.target.value) : e.target.value } : item))}
                         >
                           <option value="">Seleccione…</option>
                           {(col.options || []).map(option => <option key={option} value={option}>{option}</option>)}
@@ -70,7 +70,7 @@ function FieldControl({
   }
   if (field.kind === 'textarea') return <textarea disabled={disabled} className={cls} rows={3} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   if (field.kind === 'boolean') return <input disabled={disabled} type="checkbox" checked={Boolean(value)} onChange={e => onChange(e.target.checked)} />;
-  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'number' || field.kind === 'currency' ? 'decimal' : undefined} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
+  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} inputMode={field.kind === 'number' || field.kind === 'currency' ? 'decimal' : undefined} value={String(value ?? '')} onChange={e => onChange(field.kind === 'number' || field.kind === 'currency' ? parseMoneyInput(e.target.value) : e.target.value)} />;
 }
 
 export function CatalogCertificationForm({ entry, data, disabled, onChange, onPrepare }: Props) {
@@ -98,7 +98,7 @@ export function CatalogCertificationForm({ entry, data, disabled, onChange, onPr
             </select>
           </label>
           <label className="text-xs">Tasa Bs. por USD
-            <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="text" inputMode="decimal" value={String(data.exchangeRate ?? '')} onChange={e => set('exchangeRate', e.target.value)} />
+            <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="text" inputMode="decimal" value={String(data.exchangeRate ?? '')} onChange={e => set('exchangeRate', parseMoneyInput(e.target.value))} />
           </label>
           <label className="text-xs">Fecha de tasa
             <input disabled={disabled} className="ui-input w-full px-3 py-2 mt-1 text-xs" type="date" value={rateDate} onChange={e => set('exchangeRateDate', e.target.value)} />
