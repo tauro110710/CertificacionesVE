@@ -288,7 +288,7 @@ export async function generateCertificationPdf(
     y += 6.5;
   };
 
-  if (cert.incomeItems.length > 0) {
+  if (!cert.catalogCode && cert.incomeItems.length > 0) {
     if (y + 22 > pageHeight - footerReserve) {
       addNewPage();
     }
