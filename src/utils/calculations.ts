@@ -231,9 +231,11 @@ export function parseMoneyInput(value: unknown): number {
     const tail = text.length - comma - 1;
     text = tail === 3 && comma > 0 ? text.split(',').join('') : text.replace(',', '.');
   } else if (dot >= 0) {
-    const tail = text.length - dot - 1;
-    if (tail === 3 && dot > 0) text = text.split('.').join('');
-    else if (text.indexOf('.') !== dot) text = text.split('.').join('');
+    const parts = text.split('.');
+    const tail = parts[parts.length - 1].length;
+    if (parts.length > 2 || (tail === 3 && parts[0].length > 0)) {
+      text = parts.join('');
+    }
   }
   const parsed = Number(text);
   return Number.isFinite(parsed) ? round2(parsed) : 0;
