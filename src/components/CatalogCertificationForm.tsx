@@ -68,7 +68,8 @@ function FieldControl({
   }
   if (field.kind === 'textarea') return <textarea disabled={disabled} className={cls} rows={3} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
   if (field.kind === 'boolean') return <input disabled={disabled} type="checkbox" checked={Boolean(value)} onChange={e => onChange(e.target.checked)} />;
-  if (field.kind === 'number' || field.kind === 'currency') return <MoneyInput disabled={disabled} className={cls} value={String(value ?? '')} onChange={amount => onChange(amount)} />;\n  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
+  if (field.kind === 'number' || field.kind === 'currency') return <MoneyInput disabled={disabled} className={cls} value={String(value ?? '')} onChange={amount => onChange(amount)} />;
+  return <input disabled={disabled} className={cls} type={field.kind === 'date' ? 'date' : 'text'} value={String(value ?? '')} onChange={e => onChange(e.target.value)} />;
 }
 
 export function CatalogCertificationForm({ entry, data, disabled, onChange, onPrepare }: Props) {
