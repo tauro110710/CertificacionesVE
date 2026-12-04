@@ -493,6 +493,47 @@ test('emite el folio, lo bloquea y registra la reimpresión', async () => {
   assert.equal(reimpresa.json.certification.reprintCount, 1);
 });
 
+test('emite una ficha PN del catálogo sin exigir ingresos clásicos ni tasa BCV', async () => {
+  const draft = await api('/api/certifications', {
+    method: 'POST',
+    token,
+    body: {
+      clientId,
+      type: 'ingresos_personales',
+      catalogCode: 'PN-ORIG-FOND',
+      catalogData: {
+        amount: 120,
+        purpose: 'Compra de equipo',
+        period: '2026',
+        recipient: 'Banco receptor',
+        sources: [{ source: 'Ahorros bancarios', amount: '120', document: 'Extracto' }],
+      },
+      issuanceDate: '2026-12-04',
+      periodStart: '2026-01-01',
+      periodEnd: '2026-12-31',
+      title: 'Certificación de Origen de Fondos',
+      normativeRef: 'NIEA 3000*',
+      draftBodyText: 'Certificación PN de origen de fondos con evidencia y alcance limitado.',
+      totalNetUsd: 0,
+      totalNetVes: 0,
+      appliedSummaryRate: 0,
+      fee: { agreedAmountUsd: 25 },
+    },
+  });
+  assert.equal(draft.status, 201);
+  const issued = await api(`/api/certifications/${draft.json.certification.id}/issue`, {
+    method: 'POST',
+    token,
+    body: {},
+  });
+  assert.equal(issued.status, 200, String(issued.json.error));
+  assert.equal(issued.json.certification.status, 'emitida');
+  assert.equal(issued.json.certification.catalogCode, 'PN-ORIG-FOND');
+  assert.equal(issued.json.certification.catalogData.amount, 120);
+  assert.equal(issued.json.certification.totalNetUsd, 0);
+  assert.equal(issued.json.certification.totalNetVes, 0);
+});
+
 test('la verificación pública muestra el folio sin datos internos', async () => {
   const emitida = await api(`/api/bootstrap`, { token });
   const certificacion = emitida.json.certifications.find(
