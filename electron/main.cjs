@@ -14,6 +14,14 @@ const http = require('http');
 const fs = require('fs');
 
 const ROOT = path.join(__dirname, '..');
+
+// Algunos entornos Electron pueden devolver handles nulos durante el cierre/arranque.
+// Nunca permitimos que una optimización de ciclo de eventos bloquee el inicio.
+function safeUnref(handle) {
+  try { handle?.unref?.(); } catch (error) {
+    console.warn('[CertificacionesVE] No se pudo liberar el handle:', error?.message || error);
+  }
+}
 const DIST_DIR = path.join(ROOT, 'dist');
 const SERVER_BUNDLE = path.join(ROOT, 'build', 'server.cjs');
 
@@ -178,7 +186,7 @@ async function checkForDesktopUpdate() {
         app.isQuitting = false;
         dialog.showErrorBox('No se pudo iniciar la actualización', error.message);
       });
-      installer.unref();
+      safeUnref(installer);
       app.quit();
     }
   } catch (error) {
@@ -192,16 +200,16 @@ async function checkForDesktopUpdate() {
 function startAutomaticUpdates() {
   if (!app.isPackaged || process.platform !== 'win32') return;
   const initialUpdateTimer = setTimeout(() => checkForDesktopUpdate(), 12000);
-  initialUpdateTimer?.unref?.();
+  safeUnref(initialUpdateTimer);
   // Revisa releases mientras la app permanece abierta; detectar una publicación no requiere reiniciar.\n  updateCheckTimer = setInterval(checkForDesktopUpdate, 3 * 60 * 1000);
-  updateCheckTimer.unref?.();
+  safeUnref(updateCheckTimer);
 }
 
 /** Pide al sistema un puerto libre para no chocar con otros programas. */
 function findFreePort() {
   return new Promise((resolve, reject) => {
     const probe = net.createServer();
-    probe.unref();
+    safeUnref(probe);
     probe.once('error', reject);
     probe.listen(0, '127.0.0.1', () => {
       const { port } = probe.address();
