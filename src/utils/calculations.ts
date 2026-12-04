@@ -242,7 +242,7 @@ export function parseMoneyInput(value: unknown, decimals = 2): number {
 }
 
 /** Formats money as es-VE, retaining a plain editable string in inputs. */
-export function formatMoneyInput(value: unknown): string {
-  const amount = parseMoneyInput(value);
-  return new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(amount);
+export function formatMoneyInput(value: unknown, decimals = 2): string {
+  const amount = parseMoneyInput(value, decimals);
+  return new Intl.NumberFormat('es-VE', { minimumFractionDigits: decimals, maximumFractionDigits: decimals }).format(amount);
 }
