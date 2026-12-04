@@ -41,6 +41,8 @@ import {
   findRateForDate,
   recalculateIncomeItems,
   round2,
+  parseMoneyInput,
+  formatMoneyInput,
 } from '../utils/calculations';
 import {
   formatRate,
@@ -482,7 +484,7 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
       });
       return;
     }
-    const amt = Number(payAmountUsd);
+    const amt = parseMoneyInput(payAmountUsd);
     if (!amt || amt <= 0) return;
     const today = new Date().toISOString().slice(0, 10);
     const rate = findRateForDate(rates, today).usdToVes;
@@ -1028,12 +1030,12 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                             <td className="py-2 px-2">
                               <input
                                 disabled={isLocked}
-                                type="number"
-                                step="0.01"
-                                value={item.originalAmount}
+                                type="text"
+                                inputMode="decimal"
+                                value={formatMoneyInput(item.originalAmount)}
                                 onChange={(e) =>
                                   handleUpdateIncomeRow(item.id, {
-                                    originalAmount: Number(e.target.value),
+                                    originalAmount: parseMoneyInput(e.target.value),
                                   })
                                 }
                                 className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right"
@@ -1042,12 +1044,12 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                             <td className="py-2 px-2">
                               <input
                                 disabled={isLocked}
-                                type="number"
-                                step="0.01"
-                                value={item.deductionAmount}
+                                type="text"
+                                inputMode="decimal"
+                                value={formatMoneyInput(item.deductionAmount)}
                                 onChange={(e) =>
                                   handleUpdateIncomeRow(item.id, {
-                                    deductionAmount: Number(e.target.value),
+                                    deductionAmount: parseMoneyInput(e.target.value),
                                   })
                                 }
                                 className="ui-input w-20 px-2 py-1 text-xs font-mono-num text-right"
@@ -1056,12 +1058,12 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                             <td className="py-2 px-2">
                               <input
                                 disabled={isLocked || cert.conversionRule !== 'manual'}
-                                type="number"
-                                step="0.0001"
-                                value={item.appliedRate}
+                                type="text"
+                                inputMode="decimal"
+                                value={formatMoneyInput(item.appliedRate)}
                                 onChange={(e) =>
                                   handleUpdateIncomeRow(item.id, {
-                                    appliedRate: Number(e.target.value),
+                                    appliedRate: parseMoneyInput(e.target.value),
                                   })
                                 }
                                 className="ui-input w-24 px-2 py-1 text-xs font-mono-num text-right disabled:opacity-60"
@@ -1259,11 +1261,11 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                               </select>
                               <input
                                 disabled={isLocked}
-                                type="number"
-                                step="0.01"
-                                value={doc.amount}
+                                type="text"
+                                inputMode="decimal"
+                                value={formatMoneyInput(doc.amount)}
                                 onChange={(e) =>
-                                  handleUpdateDocument(doc.id, { amount: Number(e.target.value) })
+                                  handleUpdateDocument(doc.id, { amount: parseMoneyInput(e.target.value) })
                                 }
                                 className="ui-input w-full px-2 py-1.5 text-xs font-mono-num text-right"
                               />
@@ -1476,11 +1478,11 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                       </label>
                       <input
                         disabled={cert.status === 'anulada'}
-                        type="number"
-                        step="0.01"
-                        value={cert.fee.agreedAmountUsd}
+                        type="text"
+                        inputMode="decimal"
+                        value={formatMoneyInput(cert.fee.agreedAmountUsd)}
                         onChange={(e) => {
-                          const usd = Number(e.target.value);
+                          const usd = parseMoneyInput(e.target.value);
                           setCert((prev) => ({
                             ...prev,
                             fee: {
@@ -1516,10 +1518,10 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                       </p>
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-2.5">
                         <input
-                          type="number"
-                          step="0.01"
+                          type="text"
+                          inputMode="decimal"
                           value={payAmountUsd}
-                          onChange={(e) => setPayAmountUsd(e.target.value)}
+                          onChange={(e) => setPayAmountUsd(e.target.value)
                           placeholder="Monto USD"
                           className="ui-input px-2.5 py-1.5 text-xs font-mono-num"
                         />
