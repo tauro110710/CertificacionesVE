@@ -51,7 +51,7 @@ function FieldControl({
                           inputMode={col.kind === 'currency' || col.kind === 'number' ? 'decimal' : undefined'}
                           value={String(row[col.key] ?? '')}
                           className={cls}
-                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: e.target.value } : item))}
+                          onChange={e => onChange(rows.map((item, j) => j === i ? { ...item, [col.key]: col.kind === 'currency' || col.kind === 'number' ? parseMoneyInput(e.target.value) : e.target.value } : item))}
                         />
                       )}
                     </td>
