@@ -34,13 +34,16 @@ export default function MoneyInput({ value, onChange, className, disabled, requi
       onFocus={() => setFocused(true)}
       onChange={(e) => {
         setDraft(e.target.value);
+        setEmptyDraft(e.target.value.trim() === '');
         onChange(parseMoneyInput(e.target.value, decimals));
       }}
       onBlur={() => {
+        const isEmpty = draft.trim() === '';
+        setEmptyDraft(isEmpty);
         setFocused(false);
         const amount = parseMoneyInput(draft, decimals);
         onChange(amount);
-        setDraft(draft.trim() === '' ? '' : formatMoneyInput(amount, decimals));
+        setDraft(isEmpty ? '' : formatMoneyInput(amount, decimals));
       }}
     />
   );
