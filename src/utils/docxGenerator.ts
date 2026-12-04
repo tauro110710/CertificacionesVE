@@ -14,5 +14,5 @@ export function generateCertificationDocx(cert:Certification,client:Client,setti
  'word/document.xml':strToU8(documentXml),
  };
  const blob=new Blob([zipSync(files)],{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
- const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=(cert.certificateNumber||cert.draftCode||'certificacion')+'.docx';document.body.appendChild(anchor);anchor.click();anchor.remove();URL.revokeObjectURL(url);
+ const url=URL.createObjectURL(blob);const anchor=document.createElement('a');anchor.href=url;anchor.download=(cert.certificateNumber||cert.draftCode||'certificacion')+'.docx';document.body.appendChild(anchor);anchor.click();anchor.remove();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
