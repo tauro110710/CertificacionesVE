@@ -506,7 +506,7 @@ test('emite una ficha PN del catálogo sin exigir ingresos clásicos ni tasa BCV
         purpose: 'Compra de equipo',
         period: '2026',
         recipient: 'Banco receptor',
-        sources: [{ source: 'Ahorros bancarios', amount: '120', document: 'Extracto' }],
+        sources: [{ source: 'Ahorros bancarios', date: '2026-12-04', amount: '120', document: 'Extracto' }],
       },
       issuanceDate: '2026-12-04',
       periodStart: '2026-01-01',
@@ -528,10 +528,10 @@ test('emite una ficha PN del catálogo sin exigir ingresos clásicos ni tasa BCV
   assert.equal(invalidDraft.status, 200);
   const invalidIssue = await api(`/api/certifications/${draft.json.certification.id}/issue`, { method: 'POST', token, body: {} });
   assert.equal(invalidIssue.status, 400);
-  assert.match(String(invalidIssue.json.error), /datos de cada fila/i);
+  assert.match(String(invalidIssue.json.error), /columnas obligatorias/i);
   const correctedDraft = await api(`/api/certifications/${draft.json.certification.id}`, {
     method: 'PUT', token,
-    body: { catalogData: { ...draft.json.certification.catalogData, sources: [{ source: 'Ahorros bancarios', amount: '120', document: 'Extracto' }] } },
+    body: { catalogData: { ...draft.json.certification.catalogData, sources: [{ source: 'Ahorros bancarios', date: '2026-12-04', amount: '120', document: 'Extracto' }] } },
   });
   assert.equal(correctedDraft.status, 200);
 

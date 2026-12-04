@@ -15,7 +15,7 @@ test('catálogo PN/PJ contiene las once fichas solicitadas con códigos únicos'
 test('la validación señala campos obligatorios incompletos',()=>{
  const entry=CERTIFICATION_CATALOG.find(x=>x.code==='PN-ORIG-FOND')!;
  assert.ok(validateCatalogData(entry,{}).some(x=>x.includes('Monto de operación')));
- assert.deepEqual(validateCatalogData(entry,{amount:100,purpose:'Compra',period:'2026',recipient:'Banco',sources:[{source:'Ahorro',amount:100}]}),[]);
+ assert.deepEqual(validateCatalogData(entry,{amount:100,purpose:'Compra',period:'2026',recipient:'Banco',sources:[{source:'Ahorro',date:'2026-12-01',amount:100,document:'Extracto'}]}),[]);
 });
 
 test('balance personal calcula patrimonio con activos y pasivos detallados',()=>{
@@ -34,7 +34,7 @@ test('movimientos de inventario calcula saldo y reporta diferencia contra conteo
 test('las tablas obligatorias rechazan filas vacías y permiten omitir tablas opcionales',()=>{
  const entry=CERTIFICATION_CATALOG.find(x=>x.code==='PN-BAL-PERS')!;
  const emptyAssets=validateCatalogData(entry,{cutoff:'2026-12-01',assets:[{category:'',description:'',book:'',market:'',support:''}],notes:'criterio'});
- assert.ok(emptyAssets.some(x=>x.includes('datos de cada fila')));
+ assert.ok(emptyAssets.some(x=>x.includes('columnas obligatorias')));
  const validAssets=validateCatalogData(entry,{cutoff:'2026-12-01',assets:[{category:'Vivienda',description:'Casa',book:'100',market:'120',support:'Título'}],debts:[],notes:'criterio'});
  assert.deepEqual(validAssets,[]);
 });
