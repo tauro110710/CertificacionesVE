@@ -4,6 +4,8 @@
 - 5 fichas de persona natural: ingresos mensuales y anuales, balance personal, origen de fondos y situación económica/solvencia.
 - 6 fichas de persona jurídica: inventario de aportes, compilación EEFF, procedimientos convenidos, informe del comisario, movimientos de inventario y verificación tributaria puntual.
 - Formularios dinámicos, campos requeridos y tablas con filas editables.
+- Campos de montos en texto libre, sin incrementadores; admiten formato USD/venezolano y normalizan automáticamente a miles con punto y decimales con coma al terminar la edición.
+- Tasas de cambio conservan cuatro decimales; importes de dinero dos. El punto del teclado se reconoce como separador decimal y los cálculos aceptan ambos formatos.
 - Cálculos de apoyo por encargo: ingresos/deducciones/neto, patrimonio, flujo, trazabilidad de fondos, cuadre de inventario, valor de bienes y diferencias tributarias.
 - Captura de moneda y tasa referencial manual con fecha/fuente, equivalencias USD/VES identificadas y no automáticas.
 - Preparación de texto preliminar desde la ficha, con resultados y alcance/limitaciones, para revisión del contador.
