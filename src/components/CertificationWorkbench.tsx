@@ -52,6 +52,8 @@ import {
 import { generateCertificationPdf } from '../utils/pdfGenerator';
 import { DocumentPreview } from './DocumentPreview';
 import { CertStatusText, FeeStatusText } from './StatusIndicator';
+import { CERTIFICATION_CATALOG } from '../data/certificationCatalog';
+import { CatalogCertificationForm } from './CatalogCertificationForm';
 
 interface WorkbenchProps {
   initialCertification: Certification;
@@ -864,6 +866,17 @@ export const CertificationWorkbench: React.FC<WorkbenchProps> = ({
                 </div>
               </div>
             )}
+
+                <div className="mt-4 border-t border-[var(--border-hairline)] pt-4">
+                  <label className="block text-xs font-semibold mb-1">Catálogo ampliado de encargos (PN / PJ)</label>
+                  <select disabled={isLocked} className="ui-input w-full px-3 py-2 text-xs" value={cert.catalogCode || ''} onChange={e=>{const entry=CERTIFICATION_CATALOG.find(x=>x.code===e.target.value);setCert(prev=>({...prev,catalogCode:entry?.code||undefined,catalogData:entry?prev.catalogData||{}:undefined,type:entry?.party==='juridica'?'ingresos_comerciales':'ingresos_personales',title:entry?.name||prev.title,normativeRef:entry?.norm||prev.normativeRef}));}}>
+                    <option value="">Flujo clásico de certificación de ingresos</option>
+                    <optgroup label="Personas Naturales">{CERTIFICATION_CATALOG.filter(x=>x.party==='natural').map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</optgroup>
+                    <optgroup label="Personas Jurídicas">{CERTIFICATION_CATALOG.filter(x=>x.party==='juridica').map(x=><option key={x.code} value={x.code}>{x.code} · {x.name}</option>)}</optgroup>
+                  </select>
+                  <p className="text-[11px] text-[var(--text-muted)] mt-1">Elija una ficha especializada para mostrar campos y soportes propios. El expediente, borrador, folio, PDF, historial y honorarios siguen conectados al circuito habitual.</p>
+                </div>
+                {cert.catalogCode && (()=>{const entry=CERTIFICATION_CATALOG.find(x=>x.code===cert.catalogCode);return entry?<CatalogCertificationForm entry={entry} data={cert.catalogData||{}} disabled={isLocked} onChange={data=>setCert(prev=>({...prev,catalogData:data}))} onPrepare={()=>{const data=cert.catalogData||{};const sections=entry.fields.map(f=>{const v=data[f.key];if(v===undefined||v===''||(Array.isArray(v)&&v.length===0))return '';const value=Array.isArray(v)?v.map(row=>Object.entries(row as Record<string,unknown>).map(([k,x])=>k+': '+String(x)).join(' | ')).join('\\n'):String(v);return f.label+': '+value;}).filter(Boolean);const text=[entry.name+' ('+entry.code+')','Cliente: '+(currentClient?.name||''),'Identificación: '+(currentClient?.taxId||''),'Norma de referencia: '+entry.norm,'Finalidad: '+entry.purpose,'Datos y resultados aportados:',...sections,'','Soportes declarados: '+entry.evidence.join(', '),'Alcance y limitaciones: '+entry.scopeWarning,'','Borrador sujeto a revisión, evidencia suficiente y validación profesional.'].join('\\n\\n');setCert(prev=>({...prev,title:entry.name,normativeRef:entry.norm,draftBodyText:text,closingClause:'Se emite en '+(cert.city||settings.city)+' a fecha '+cert.issuanceDate+' para '+(cert.recipient||'el destinatario indicado')+'. El profesional debe validar alcance, soporte y normativa antes de emitir.'}));setActiveTab('redaccion');setFeedback({type:'ok',text:'Redacción preliminar preparada desde la ficha. Revise y ajuste antes de emitir.'});}}/>:null})()}
 
             {/* TAB 2: CÁLCULO DE INGRESOS */}
             {activeTab === 'ingresos' && (
