@@ -218,7 +218,8 @@ export async function generateCertificationPdf(
 
   y += 2;
 
-  // Las fichas PN/PJ usan resultados propios en el cuerpo; no mostrar el resumen de ingresos clásico.\n  if (!cert.catalogCode) {
+  // Las fichas PN/PJ usan resultados propios en el cuerpo; no mostrar el resumen de ingresos clásico.
+  if (!cert.catalogCode) {
   // Fichas especializadas ya presentan sus cálculos dentro del cuerpo redactado.
   // --- RESUMEN FINANCIERO CERTIFICADO ---
   const metaText = `Período: ${formatDateSpanish(cert.periodStart)} al ${formatDateSpanish(
