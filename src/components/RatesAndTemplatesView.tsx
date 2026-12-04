@@ -7,7 +7,7 @@ import {
   ExchangeRate,
   CERTIFICATION_TYPE_LABELS,
 } from '../types';
-import { findRateForDate } from '../utils/calculations';
+import { findRateForDate, parseMoneyInput, formatMoneyInput } from '../utils/calculations';
 import { formatRate, formatUSD, formatVES } from '../utils/numberToWords';
 
 interface RatesViewProps {
@@ -33,7 +33,7 @@ export const RatesView: React.FC<RatesViewProps> = ({
   const [calcDate, setCalcDate] = useState(rates[0]?.date || new Date().toISOString().slice(0, 10));
 
   const matchedRate = useMemo(() => findRateForDate(rates, calcDate), [rates, calcDate]);
-  const calcNum = Number(calcAmount) || 0;
+  const calcNum = parseMoneyInput(calcAmount);
   const convertedVal =
     calcCurrency === 'USD'
       ? calcNum * matchedRate.usdToVes
@@ -43,14 +43,14 @@ export const RatesView: React.FC<RatesViewProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!usdToVes || Number(usdToVes) <= 0) {
+    if (!usdToVes || parseMoneyInput(usdToVes) <= 0) {
       setError('Indique una tasa mayor a cero.');
       return;
     }
     setSaving(true);
     setError(null);
     try {
-      await onSaveRate({ date, usdToVes: Number(usdToVes), source, notes });
+      await onSaveRate({ date, usdToVes: parseMoneyInput(usdToVes), source, notes });
       setUsdToVes('');
       setNotes('');
     } catch (err: unknown) {
@@ -98,8 +98,8 @@ export const RatesView: React.FC<RatesViewProps> = ({
                 Monto Origen
               </label>
               <input
-                type="number"
-                step="0.01"
+                type="text"
+                inputMode="decimal"
                 value={calcAmount}
                 onChange={(e) => setCalcAmount(e.target.value)}
                 className="ui-input w-full px-3 py-2 text-xs font-mono-num"
@@ -170,8 +170,8 @@ export const RatesView: React.FC<RatesViewProps> = ({
               </label>
               <input
                 required
-                type="number"
-                step="0.0001"
+                type="text"
+                inputMode="decimal"
                 value={usdToVes}
                 onChange={(e) => setUsdToVes(e.target.value)}
                 placeholder="Ej. 56.8420"
