@@ -23,3 +23,25 @@ export const CERTIFICATION_CATALOG:CatalogEntry[]=[
 {code:'PJ-RET-TRIB',party:'juridica',name:'Verificación / Certificación Puntual de Retenciones o Tributos',norm:'NISR 4400 / NIEA 3000*',purpose:'Prueba delimitada de retenciones o cifras de impuesto.',evidence:['Declaraciones','Comprobantes','Libros fiscales','Pagos'],fields:[{key:'tax',label:'Impuesto',kind:'select',options:['IVA','ISLR','Municipales','Otro'],required:true},{key:'period',label:'Período',kind:'text',required:true},{key:'base',label:'Base imponible',kind:'currency'},{key:'withheld',label:'Retenido',kind:'currency'},{key:'declared',label:'Declarado',kind:'currency'},{key:'paid',label:'Pagado',kind:'currency'},{key:'difference',label:'Diferencia',kind:'currency'},{key:'support',label:'Soportes examinados',kind:'textarea',required:true},{key:'findings',label:'Hallazgos',kind:'textarea'}],calculations:['Diferencia según fórmula y criterio específico del tributo'],scopeWarning:'Una verificación puntual no certifica cumplimiento tributario integral.'}
 ];
 export const CERTIFICATION_CATALOG_BY_CODE=Object.fromEntries(CERTIFICATION_CATALOG.map(x=>[x.code,x])) as Record<string,CatalogEntry>;
+
+export function validateCatalogData(entry:CatalogEntry,data:Record<string,unknown>):string[]{
+ const errors:string[]=[];
+ for(const f of entry.fields){if(!f.required)continue;const v=data[f.key];if(v===undefined||v===null||v===''||(Array.isArray(v)&&v.length===0))errors.push('Falta completar: '+f.label);}
+ if(entry.fields.some(f=>f.kind==='table')&&entry.fields.filter(f=>f.kind==='table').some(f=>Array.isArray(data[f.key])&&(data[f.key] as unknown[]).length===0))errors.push('Complete al menos una fila en las tablas requeridas para el encargo.');
+ return [...new Set(errors)];
+}
+export function calculateCatalogSummary(entry:CatalogEntry,data:Record<string,unknown>):{label:string;value:number;unit:string}[]{
+ const n=(v:unknown)=>Number(String(v??0).replace(',','.'))||0;
+ const rows=(key:string)=>(Array.isArray(data[key])?data[key] as Record<string,unknown>[]:[]);
+ const sum=(key:string,col:string)=>rows(key).reduce((s,r)=>s+n(r[col]),0);
+ switch(entry.code){
+  case 'PN-ING-MENS': case 'PN-ING-ANUAL': return [{label:'Ingresos brutos',value:sum('rows','gross'),unit:'moneda del registro'},{label:'Deducciones/gastos',value:sum('rows','expenses')+sum('rows','deductions'),unit:'moneda del registro'},{label:'Neto calculado',value:sum('rows','gross')-sum('rows','expenses')-sum('rows','deductions'),unit:'moneda del registro'}];
+  case 'PN-BAL-PERS': {const assets=sum('assets','book')+n(data.cash)+n(data.receivables)+n(data.investments);const debts=sum('debts','balance');return [{label:'Activos listados + efectivo/cxc/inversiones',value:assets,unit:'moneda del registro'},{label:'Pasivos',value:debts,unit:'moneda del registro'},{label:'Patrimonio neto de apoyo',value:assets-debts,unit:'moneda del registro'}];}
+  case 'PN-ORIG-FOND': {const src=sum('sources','amount');return [{label:'Fuentes identificadas',value:src,unit:'moneda del registro'},{label:'Monto operación',value:n(data.amount),unit:'moneda del registro'},{label:'Diferencia fuentes − operación',value:src-n(data.amount),unit:'moneda del registro'}];}
+  case 'PN-SOLV-ECON': return [{label:'Patrimonio neto',value:n(data.assets)-n(data.liabilities),unit:'moneda del registro'},{label:'Flujo mensual neto',value:n(data.income)-n(data.expenses),unit:'moneda del registro'}];
+  case 'PJ-INV-CONST': return [{label:'Total valor asignado bienes',value:sum('items','value'),unit:'moneda del registro'},{label:'Bienes registrados',value:rows('items').length,unit:'unidades'}];
+  case 'PJ-MOV-INV': return [{label:'Existencia final calculada',value:sum('items','opening')+sum('items','entries')-sum('items','exits'),unit:'unidades'},{label:'Existencia final capturada',value:sum('items','closing'),unit:'unidades'},{label:'Diferencia calculada − capturada',value:sum('items','opening')+sum('items','entries')-sum('items','exits')-sum('items','closing'),unit:'unidades'},{label:'Valor de costo referencial',value:rows('items').reduce((s,r)=>s+n(r.closing)*n(r.unitCost),0),unit:'moneda del registro'}];
+  case 'PJ-RET-TRIB': return [{label:'Declarado − retenido',value:n(data.declared)-n(data.withheld),unit:'moneda del registro'},{label:'Declarado − pagado',value:n(data.declared)-n(data.paid),unit:'moneda del registro'},{label:'Diferencia informada',value:n(data.difference),unit:'moneda del registro'}];
+  default:return [];
+ }
+}
