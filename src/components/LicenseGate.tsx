@@ -50,6 +50,21 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
     }
   };
 
+  const refreshTrial = async () => {
+    setBusy('trial');
+    setError(null);
+    try {
+      const response = await fetch('/api/license/trial-refresh', { method: 'POST' });
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || 'No se encontró una extensión vigente en CRM-SICOVEN.');
+      await onAuthorized();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Error al consultar la extensión.');
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const activate = async (event: React.FormEvent) => {
     event.preventDefault();
     setBusy('activate');
@@ -105,13 +120,11 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
 
           {error && <div role="alert" className="flex gap-2 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
 
-          {status?.mode === 'none' && (
-            <button type="button" onClick={startTrial} disabled={busy !== null} className="w-full rounded-xl bg-[#0F6B4F] hover:bg-[#0b5941] disabled:opacity-60 text-white font-semibold py-3.5 transition">
-              {busy === 'trial' ? 'Iniciando prueba…' : 'Iniciar prueba gratuita · 48 horas'}
+          {(status?.mode === 'none' || status?.mode === 'expired') && (
+            <button type="button" onClick={status?.mode === 'expired' ? refreshTrial : startTrial} disabled={busy !== null} className="w-full rounded-xl bg-[#0F6B4F] hover:bg-[#0b5941] disabled:opacity-60 text-white font-semibold py-3.5 transition">
+              {busy === 'trial' ? 'Consultando CRM-SICOVEN…' : status?.mode === 'expired' ? 'Consultar extensión de prueba CRM-SICOVEN' : 'Iniciar prueba gratuita · 48 horas'}
             </button>
-          )}
-
-          {status?.mode !== 'licensed' && (
+          )}{status?.mode !== 'licensed' && (
             <form onSubmit={activate} className="space-y-3">
               <label htmlFor="license-key" className="block text-sm font-semibold text-slate-700">Clave de licencia</label>
               <div className="relative">
