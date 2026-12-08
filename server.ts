@@ -545,6 +545,37 @@ async function startServer() {
     }
   });
 
+  // Permite recuperar una extensión de prueba emitida desde CRM-SICOVEN.
+  // El CRM conserva el registro original por equipo y solo devuelve el token
+  // actualizado si el administrador extendió su fecha de expiración.
+  app.post('/api/license/trial-refresh', async (_req, res) => {
+    const current = getLicenseState();
+    if (current.allowed) return res.json({ ok: true, ...current });
+    try {
+      const response = await fetch(`${LICENSE_API_BASE}/api/product-trials`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+        body: JSON.stringify({ productCode: LICENSE_PRODUCT_CODE, installationId: current.installationId, refresh: true }),
+        signal: AbortSignal.timeout(15000),
+      });
+      const data = await response.json() as { token?: string; error?: string };
+      if (!response.ok || !data.token) {
+        return res.status(response.status || 503).json({ error: data.error || 'No existe una extensión de prueba vigente en CRM-SICOVEN.' });
+      }
+      const payload = verifyLicenseToken(data.token);
+      const expectedHash = trialInstallationHash(current.installationId);
+      if (!payload || payload.type !== 'trial' || payload.installationHash !== expectedHash ||
+          typeof payload.expiresAt !== 'string' || Date.parse(payload.expiresAt) <= Date.now()) {
+        return res.status(502).json({ error: 'La extensión recibida no superó la verificación criptográfica.' });
+      }
+      store.setMeta('license_trial_token', data.token);
+      store.setMeta('license_last_seen_at', String(Date.now()));
+      return res.json({ ok: true, ...getLicenseState() });
+    } catch {
+      return res.status(503).json({ error: 'No se pudo consultar la extensión. Verifica la conexión a Internet.' });
+    }
+  });
+
   app.post('/api/license/activate', async (req, res) => {
     const licenseKey = typeof req.body?.licenseKey === 'string' ? req.body.licenseKey.trim() : '';
     if (!licenseKey || licenseKey.length > 120) {
