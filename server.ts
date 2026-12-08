@@ -64,10 +64,16 @@ function getLicenseState() {
   if (
     licensePayload &&
     licensePayload.installationId === installationId &&
-    licensePayload.perpetualOffline === true &&
+    (licensePayload.perpetualOffline === true ||
+      (typeof licensePayload.expiresAt === 'string' && Date.parse(licensePayload.expiresAt) > Date.now())) &&
     (!licensePayload.expiresAt || Date.parse(licensePayload.expiresAt) > Date.now())
   ) {
-    return { allowed: true, mode: 'licensed' as const, expiresAt: null, installationId };
+    return {
+      allowed: true,
+      mode: licensePayload.expiresAt ? 'trial' as const : 'licensed' as const,
+      expiresAt: licensePayload.expiresAt || null,
+      installationId,
+    };
   }
 
   const trialPayload = verifyLicenseToken(store.getMeta('license_trial_token'));
@@ -92,10 +98,11 @@ function getLicenseState() {
       installationId,
     };
   }
+  const expiredPayload = trialPayload || licensePayload;
   return {
     allowed: false,
-    mode: trialPayload ? 'expired' as const : 'none' as const,
-    expiresAt: trialPayload?.expiresAt || null,
+    mode: expiredPayload ? 'expired' as const : 'none' as const,
+    expiresAt: expiredPayload?.expiresAt || null,
     installationId,
   };
 }
@@ -602,7 +609,8 @@ async function startServer() {
       if (
         !payload ||
         payload.installationId !== state.installationId ||
-        payload.perpetualOffline !== true
+        (payload.perpetualOffline !== true &&
+          (typeof payload.expiresAt !== 'string' || Date.parse(payload.expiresAt) <= Date.now()))
       ) {
         return res.status(502).json({ error: 'La licencia recibida no superó la verificación criptográfica.' });
       }

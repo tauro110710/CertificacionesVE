@@ -103,18 +103,18 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
           {status?.mode === 'licensed' ? (
             <div className="flex gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-emerald-800">
               <CheckCircle2 className="h-6 w-6 shrink-0" />
-              <div><p className="font-semibold">Licencia vitalicia activa</p><p className="text-sm">Este equipo está autorizado permanentemente, incluso sin conexión a Internet.</p></div>
+              <div><p className="font-semibold">Licencia activa</p><p className="text-sm">Este equipo está autorizado hasta la fecha indicada.</p></div>
             </div>
           ) : status?.mode === 'trial' ? (
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-5">
-              <div className="flex items-center gap-2 text-amber-900 font-semibold"><Clock3 className="h-5 w-5" /> Prueba gratuita activa</div>
+              <div className="flex items-center gap-2 text-amber-900 font-semibold"><Clock3 className="h-5 w-5" /> Licencia de prueba activa</div>
               <p className="mt-2 text-sm text-amber-900">Tiempo restante: <strong>{remaining || 'calculando…'}</strong></p>
-              <p className="mt-1 text-xs text-amber-800">La prueba dura 48 horas desde su inicio y no genera cobros automáticos.</p>
+              <p className="mt-1 text-xs text-amber-800">Licencia temporal emitida por CRM-SICOVEN; el acceso se bloqueará automáticamente al vencer.</p>
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-5">
-              <h2 className="font-semibold text-slate-900">{status?.mode === 'expired' ? 'La prueba gratuita ha finalizado' : 'Activa Certificaciones VE'}</h2>
-              <p className="mt-2 text-sm text-slate-600">Puedes iniciar una única prueba gratuita de 48 horas en este equipo o activar la licencia vitalicia.</p>
+              <h2 className="font-semibold text-slate-900">{status?.mode === 'expired' ? 'La licencia o prueba ha vencido' : 'Activa Certificaciones VE'}</h2>
+              <p className="mt-2 text-sm text-slate-600">Introduce una clave emitida por CRM-SICOVEN para activar o renovar el período autorizado.</p>
             </div>
           )}
 
@@ -132,13 +132,13 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
                 <input id="license-key" value={licenseKey} onChange={e => setLicenseKey(e.target.value)} required maxLength={120} placeholder="Introduce tu clave de activación" className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm outline-none focus:border-[#6B1028] focus:ring-2 focus:ring-[#6B1028]/10" />
               </div>
               <button type="submit" disabled={busy !== null || !licenseKey.trim()} className="w-full rounded-xl bg-[#6B1028] hover:bg-[#173d5f] disabled:opacity-60 text-white font-semibold py-3.5 transition">
-                {busy === 'activate' ? 'Validando licencia…' : 'Activar licencia vitalicia · US$50'}
+                {busy === 'activate' ? 'Validando licencia…' : 'Activar clave de licencia'}
               </button>
             </form>
           )}
 
           <a href="https://efasfreelancer.vercel.app/" target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-semibold text-[#6B1028] underline underline-offset-4">Consultar y comprar la licencia en CRM-SICOVEN</a>
-          <p className="text-xs leading-relaxed text-slate-500 text-center">La activación inicial requiere Internet. Después, la licencia vitalicia funciona sin conexión. La prueba no se reinicia al reinstalar y nunca genera cargos automáticos.</p>
+          <p className="text-xs leading-relaxed text-slate-500 text-center">La activación inicial requiere Internet. Las licencias temporales vencen según la fecha autorizada por CRM-SICOVEN. La activación requiere Internet.</p>
         </div>
       </section>
     </main>
