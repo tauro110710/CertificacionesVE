@@ -124,15 +124,7 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
             <button type="button" onClick={status?.mode === 'expired' ? refreshTrial : startTrial} disabled={busy !== null} className="w-full rounded-xl bg-[#0F6B4F] hover:bg-[#0b5941] disabled:opacity-60 text-white font-semibold py-3.5 transition">
               {busy === 'trial' ? 'Consultando CRM-SICOVEN…' : status?.mode === 'expired' ? 'Consultar extensión de prueba CRM-SICOVEN' : 'Iniciar prueba gratuita · 48 horas'}
             </button>
-          )}
-
-          {false && status?.mode === 'none' && (
-            <button type="button" onClick={startTrial} disabled={busy !== null} className="w-full rounded-xl bg-[#0F6B4F] hover:bg-[#0b5941] disabled:opacity-60 text-white font-semibold py-3.5 transition">
-              {busy === 'trial' ? 'Iniciando prueba…' : 'Iniciar prueba gratuita · 48 horas'}
-            </button>
-          )}
-
-          {status?.mode !== 'licensed' && (
+          )}{status?.mode !== 'licensed' && (
             <form onSubmit={activate} className="space-y-3">
               <label htmlFor="license-key" className="block text-sm font-semibold text-slate-700">Clave de licencia</label>
               <div className="relative">
