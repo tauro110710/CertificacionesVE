@@ -70,7 +70,7 @@ function getLicenseState() {
   ) {
     return {
       allowed: true,
-      mode: 'licensed' as const,
+      mode: licensePayload.expiresAt ? 'trial' as const : 'licensed' as const,
       expiresAt: licensePayload.expiresAt || null,
       installationId,
     };
@@ -98,10 +98,11 @@ function getLicenseState() {
       installationId,
     };
   }
+  const expiredPayload = trialPayload || licensePayload;
   return {
     allowed: false,
-    mode: trialPayload ? 'expired' as const : 'none' as const,
-    expiresAt: trialPayload?.expiresAt || null,
+    mode: expiredPayload ? 'expired' as const : 'none' as const,
+    expiresAt: expiredPayload?.expiresAt || null,
     installationId,
   };
 }
