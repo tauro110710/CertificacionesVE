@@ -77,9 +77,9 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
             </div>
           ) : status?.mode === 'trial' ? (
             <div className="rounded-xl bg-amber-50 border border-amber-200 p-5">
-              <div className="flex items-center gap-2 text-amber-900 font-semibold"><Clock3 className="h-5 w-5" /> Licencia de prueba activa</div>
+              <div className="flex items-center gap-2 text-amber-900 font-semibold"><Clock3 className="h-5 w-5" /> Licencia temporal activa</div>
               <p className="mt-2 text-sm text-amber-900">Tiempo restante: <strong>{remaining || 'calculando…'}</strong></p>
-              <p className="mt-1 text-xs text-amber-800">Licencia temporal emitida por CRM-SICOVEN; el acceso se bloqueará automáticamente al vencer.</p>
+              <p className="mt-1 text-xs text-amber-800">Licencia con vigencia limitada emitida por CRM-SICOVEN; el acceso se bloqueará automáticamente al vencer.</p>
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-5">
