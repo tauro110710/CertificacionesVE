@@ -14,7 +14,7 @@ type Props = {
 
 export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
   const [licenseKey, setLicenseKey] = useState('');
-  const [busy, setBusy] = useState<'trial' | 'activate' | null>(null);
+  const [busy, setBusy] = useState<'activate' | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [remaining, setRemaining] = useState('');
 
@@ -34,36 +34,6 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
     const timer = window.setInterval(update, 1000);
     return () => window.clearInterval(timer);
   }, [status?.expiresAt]);
-
-  const startTrial = async () => {
-    setBusy('trial');
-    setError(null);
-    try {
-      const response = await fetch('/api/license/trial', { method: 'POST' });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'No se pudo iniciar la prueba.');
-      await onAuthorized();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al iniciar la prueba.');
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const refreshTrial = async () => {
-    setBusy('trial');
-    setError(null);
-    try {
-      const response = await fetch('/api/license/trial-refresh', { method: 'POST' });
-      const data = await response.json();
-      if (!response.ok) throw new Error(data.error || 'No se encontró una extensión vigente en CRM-SICOVEN.');
-      await onAuthorized();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Error al consultar la extensión.');
-    } finally {
-      setBusy(null);
-    }
-  };
 
   const activate = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -113,18 +83,13 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
             </div>
           ) : (
             <div className="rounded-xl bg-slate-50 border border-slate-200 p-5">
-              <h2 className="font-semibold text-slate-900">{status?.mode === 'expired' ? 'La licencia o prueba ha vencido' : 'Activa Certificaciones VE'}</h2>
-              <p className="mt-2 text-sm text-slate-600">Introduce una clave emitida por CRM-SICOVEN para activar o renovar el período autorizado.</p>
+              <h2 className="font-semibold text-slate-900">{status?.mode === 'expired' ? 'La licencia ha vencido' : 'Activa Certificaciones VE'}</h2>
+              <p className="mt-2 text-sm text-slate-600">Introduce la clave emitida por CRM-SICOVEN para este producto. Se aceptan licencias de prueba, temporales, mensuales, anuales y vitalicias mientras estén vigentes.</p>
             </div>
           )}
 
           {error && <div role="alert" className="flex gap-2 rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800"><AlertCircle className="h-5 w-5 shrink-0" />{error}</div>}
 
-          {(status?.mode === 'none' || status?.mode === 'expired') && (
-            <button type="button" onClick={status?.mode === 'expired' ? refreshTrial : startTrial} disabled={busy !== null} className="w-full rounded-xl bg-[#0F6B4F] hover:bg-[#0b5941] disabled:opacity-60 text-white font-semibold py-3.5 transition">
-              {busy === 'trial' ? 'Consultando CRM-SICOVEN…' : status?.mode === 'expired' ? 'Consultar extensión de prueba CRM-SICOVEN' : 'Iniciar prueba gratuita · 48 horas'}
-            </button>
-          )}{status?.mode !== 'licensed' && (
             <form onSubmit={activate} className="space-y-3">
               <label htmlFor="license-key" className="block text-sm font-semibold text-slate-700">Clave de licencia</label>
               <div className="relative">
@@ -132,13 +97,13 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
                 <input id="license-key" value={licenseKey} onChange={e => setLicenseKey(e.target.value)} required maxLength={120} placeholder="Introduce tu clave de activación" className="w-full rounded-lg border border-slate-300 py-3 pl-10 pr-3 text-sm outline-none focus:border-[#6B1028] focus:ring-2 focus:ring-[#6B1028]/10" />
               </div>
               <button type="submit" disabled={busy !== null || !licenseKey.trim()} className="w-full rounded-xl bg-[#6B1028] hover:bg-[#173d5f] disabled:opacity-60 text-white font-semibold py-3.5 transition">
-                {busy === 'activate' ? 'Validando licencia…' : 'Activar clave de licencia'}
+                {busy === 'activate' ? 'Validando licencia…' : 'ACTIVAR LICENCIA'}
               </button>
             </form>
           )}
 
           <a href="https://efasfreelancer.vercel.app/" target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-semibold text-[#6B1028] underline underline-offset-4">Consultar y comprar la licencia en CRM-SICOVEN</a>
-          <p className="text-xs leading-relaxed text-slate-500 text-center">La activación inicial requiere Internet. Las licencias temporales vencen según la fecha autorizada por CRM-SICOVEN. La activación requiere Internet.</p>
+          <p className="text-xs leading-relaxed text-slate-500 text-center">La activación requiere Internet. Se habilita el producto indicado por CRM-SICOVEN únicamente durante la vigencia autorizada; no se exige una licencia vitalicia.</p>
         </div>
       </section>
     </main>
