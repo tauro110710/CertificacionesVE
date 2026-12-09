@@ -100,7 +100,6 @@ export const LicenseGate: React.FC<Props> = ({ status, onAuthorized }) => {
                 {busy === 'activate' ? 'Validando licencia…' : 'ACTIVAR LICENCIA'}
               </button>
             </form>
-          )}
 
           <a href="https://efasfreelancer.vercel.app/" target="_blank" rel="noopener noreferrer" className="block text-center text-sm font-semibold text-[#6B1028] underline underline-offset-4">Consultar y comprar la licencia en CRM-SICOVEN</a>
           <p className="text-xs leading-relaxed text-slate-500 text-center">La activación requiere Internet. Se habilita el producto indicado por CRM-SICOVEN únicamente durante la vigencia autorizada; no se exige una licencia vitalicia.</p>
